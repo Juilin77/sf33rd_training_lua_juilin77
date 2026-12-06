@@ -135,70 +135,108 @@ pose = {
   "Back Dash",
 }
 
+-- Counter-Attack Move list, ordered by how complex the input is, hidden super arts last (Peter, 2026-12-06).
+-- Saved settings and profiles store the POSITION in this list, so changing the order needs a conversion:
+-- see counter_attack_order and migrate_counter_attack_order below.
 stick_gesture = {
   "none",
-  "QCF",
-  "QCB",
-  "HCF",
-  "HCB",
-  "DPF",
-  "DPB",
-  "HCharge",
-  "VCharge",
-  "360",
-  "DQCF",
-  "720",
   "forward",
   "back",
   "down",
+  "crouch back", -- held for 3 seconds, see make_input_sequence
   "jump",
   "super jump",
   "forward jump",
   "forward super jump",
   "back jump",
   "back super jump",
-  "back dash",
   "forward dash",
-  "guard jump (See Readme)",
-  --"guard back jump",
-  --"guard forward jump",
+  "back dash",
+  "QCF",
+  "QCB",
+  "DPF",
+  "DPB",
+  "HCF",
+  "HCB",
+  "HCharge",
+  "VCharge",
+  "360",
+  "DQCF",
+  "720",
   "Shun Goku Satsu", -- Gouki hidden SA1
-  "Kongou Kokuretsu Zan", -- Gouki hidden SA2
 }
 if is_4rd_strike then
   table.insert(stick_gesture, "Demon Armageddon") -- Gouki SA3
 end
+table.insert(stick_gesture, "Kongou Kokuretsu Zan") -- Gouki hidden SA2, always last
 
 stick_gesture_display = {
   "None",
-  "QCF (236)",
-  "QCB (214)",
-  "HCF (41236)",
-  "HCB (63214)",
-  "DPF (623)",
-  "DPB (421)",
-  "HCharge ([4]6)",
-  "VCharge ([2]8)",
-  "360",
-  "DQCF (236236)",
-  "720",
   "Forward",
   "Back",
   "Crouching",
+  "Crouching Back",
   "Jump",
   "Super Jump",
   "Forward Jump",
   "Forward Super Jump",
   "Back Jump",
   "Back Super Jump",
-  "Back Dash",
   "Forward Dash",
-  "Guard Jump (See Readme)",
+  "Back Dash",
+  "QCF (236)",
+  "QCB (214)",
+  "DPF (623)",
+  "DPB (421)",
+  "HCF (41236)",
+  "HCB (63214)",
+  "HCharge ([4]6)",
+  "VCharge ([2]8)",
+  "360",
+  "DQCF (236236)",
+  "720",
   "Shun Goku Satsu",
-  "Kongou Kokuretsu Zan",
 }
 if is_4rd_strike then
   table.insert(stick_gesture_display, "Demon Armageddon")
+end
+table.insert(stick_gesture_display, "Kongou Kokuretsu Zan")
+
+-- The list as it was up to v0.37 (the Guard Jump entry did nothing). Only used to convert saved positions.
+counter_attack_old_order = {
+  "none", "QCF", "QCB", "HCF", "HCB", "DPF", "DPB", "HCharge", "VCharge", "360", "DQCF", "720",
+  "forward", "back", "down", "jump", "super jump", "forward jump", "forward super jump", "back jump",
+  "back super jump", "back dash", "forward dash", "guard jump (See Readme)", "Shun Goku Satsu",
+  "Kongou Kokuretsu Zan",
+}
+if is_4rd_strike then
+  table.insert(counter_attack_old_order, "Demon Armageddon")
+end
+table.insert(counter_attack_old_order, "crouch back") -- was only ever in test builds
+
+counter_attack_order = 2 -- 1 = list up to v0.37, 2 = list above
+
+-- Converts the saved Counter-Attack Move position of a settings or profile table once. The old position is turned
+-- into a name first, so it keeps its meaning. The old Guard Jump entry did nothing and becomes None.
+function migrate_counter_attack_order(_t)
+  if type(_t) ~= "table" or _t.counter_attack_order == counter_attack_order then
+    return
+  end
+  local _old = _t.counter_attack_stick
+  if type(_old) == "number" then
+    local _name = counter_attack_old_order[_old]
+    local _new = 1
+    if _name ~= nil then
+      for _i, _n in ipairs(stick_gesture) do
+        if _n == _name then
+          _new = _i
+          break
+        end
+      end
+    end
+    _t.counter_attack_stick = _new
+  end
+  _t.counter_attack_order = counter_attack_order
 end
 
 button_gesture =
@@ -395,6 +433,7 @@ training_settings = {
   tech_throws_on = false,
   red_parry_hit_count = 1,
   counter_attack_stick = 1,
+  counter_attack_order = counter_attack_order,
   counter_attack_button = 1,
   fast_wakeup_on = false,
   infinite_time = true,

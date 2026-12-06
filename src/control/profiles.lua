@@ -11,6 +11,7 @@ local dummy_settings_keys = {
   "red_parry_hit_count",
   "tech_throws_on",
   "counter_attack_stick",
+  "counter_attack_order",
   "counter_attack_button",
   "fast_wakeup_on",
 }
@@ -52,6 +53,7 @@ end
 
 function apply_profile_data(_data)
   if _data.dummy_settings then
+    migrate_counter_attack_order(_data.dummy_settings)
     for _key, _value in pairs(_data.dummy_settings) do
       training_settings[_key] = _value
     end
