@@ -86,6 +86,9 @@ function apply_profile_data(_data)
     print(string.format("Profile was saved for \"%s\", current dummy is \"%s\" - recording slots not applied", _data.character, player_objects[2].char_str))
   end
 
+  -- a profile can carry values the defense engine does not support (Combo Only, Frame Trap, Stand/Crouch Only)
+  if normalize_defense_settings then normalize_defense_settings() end
+
   save_training_data()
 end
 

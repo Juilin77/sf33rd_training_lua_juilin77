@@ -2,16 +2,16 @@
 
 function special_training_720_draw()
   if is_in_match and not training_settings.recording_mission_mode
-     and special_training_mode[training_settings.special_training_current_mode] == "720" then
+     and training_settings.display_720_input_detection then
 
     local HUGO_CHAR_ID = 6
     local CARD720 = {8, 2, 4, 6}
     local CARD_SYMBOL = {[8]="^", [2]="v", [4]="<", [6]=">"}
 
-    -- follow character position (default aligned to Tech Throw)
-    local _x = screen_width - 138 - get_text_width("Juggle: ")
-    local _y = 82
-    if training_settings.special_training_follow_character then
+    -- fixed position, top centre below the round timer (see
+    -- special_training_fixed_pos in src/draw.lua), or follow the character
+    local _x, _y = special_training_fixed_pos("720")
+    if training_settings.special_training_720_follow_character then
       local _px = player.pos_x - screen_x + emu.screenwidth()/2
       local _py = emu.screenheight() - (player.pos_y - screen_y) - ground_offset
       local _half_width = 36

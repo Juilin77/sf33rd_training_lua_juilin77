@@ -10,13 +10,16 @@
 --
 -- Two independent pieces:
 --
--- 1. Display tab toggle (`display_jump_apex_lines`): draws just the single 74 usable-threshold
+-- 1. Display tab toggle (`display_jump_apex_lines`): draws just the single usable-threshold
 --    reference line (Peter, 2026-11-13: dropped the normal/big apex lines, only wants this one)
 --    -- plus a live position cross (origin point, i.e. the feet, not the head), using the same
---    draw_point() cross Display Distances already uses (src/display.lua). Works for any
---    character -- this is just a position reference, no Gouki-specific data needed to show it.
+--    draw_point() cross Display Distances already uses (src/display.lua). P1-only, gated on the
+--    same jump_apex_data lookup as the Gauge below (Peter, 2026-11-29: both overlays now share one
+--    character-support check and one "not available for this character" message, instead of Lines
+--    working for any character and only the Gauge being Gouki-only). Only Gouki, Yun and Yang can
+--    do the move (Peter, 2026-11-30), any other character gets the message and no overlay.
 --
--- 2. Special Training mode ("Air Down K"): each jump's whole timeline bar is pre-drawn full
+-- 2. Display tab toggle (`display_jump_apex_gauge`, "Air Down K Gauge"): each jump's whole timeline bar is pre-drawn full
 --    width the instant takeoff is detected (action/animation at takeoff tells normal vs big jump
 --    apart -- see jump_apex_data below -- so total_frames/window_open_t/window_close_t are all
 --    known up front; no live-growing-bar style left in this file at all, Peter explicitly doesn't
@@ -44,10 +47,12 @@
 --    standing on the ground after a jump, but a fresh jump with no attempt at all shows a blank
 --    gauge rather than an old, possibly mismatched result (Peter, 2026-11-13: reversed from an
 --    earlier "persist until the next real attempt" design after finding a stale record from a
---    different jump_type could show mismatched tick positions next to the live timeline). Gouki-
---    only: the move animation and height constant are specific to this character.
-
-jump_apex_lines_character_names = { "Gouki" }
+--    different jump_type could show mismatched tick positions next to the live timeline). Both
+--    pieces are P1-only now (Peter, 2026-11-29: dropped the Character row and the old
+--    Gouki-in-either-slot detection) -- whichever character P1 is this frame needs its own entry
+--    in jump_apex_data below, or neither overlay draws and a shared "not available for this
+--    character" message shows instead (see special_training_jump_apex_draw). Gouki, Yun and Yang
+--    have an entry (Yun and Yang share one, Peter 2026-11-30), every other character gets the message.
 
 -- jump_types keyed by the action id read at TAKEOFF only (that's the one
 -- frame we've traced and confirmed distinguishes NORMAL vs BIG -- not
@@ -59,7 +64,7 @@ jump_apex_lines_character_names = { "Gouki" }
 -- confirmed via console trace, 2026-11-13, that neutral jump reads the
 -- exact same action/animation as forward jump for both types -- so
 -- jump_apex_gauge_update also gates on the held direction at takeoff to
--- stay forward-jump-only (大前跳/普通前跳). Lets the Special Training gauge
+-- stay forward-jump-only (normal and big forward jump). Lets the Special Training gauge
 -- draw its whole timeline up front instead of growing live. Anything else
 -- at takeoff -- an unrecognized action (any other jump not yet measured),
 -- a non-forward-held jump (neutral/backward -- same action/animation as
@@ -102,15 +107,55 @@ local jump_apex_data = {
   },
 }
 
+-- Yun and Yang (Peter, 2026-11-30): same numbers and command for both, so both
+-- share one entry. Measured in game with a temporary per-frame
+-- height log (3 identical runs of each jump).
+--
+-- What differs from Gouki:
+-- * The jump type depends on the takeoff action (12 small, 13 big) AND the
+--   direction held at takeoff (forward or neutral), so each action has a
+--   `forward` and a `neutral` entry, and `directional` is set. A back jump
+--   cannot do the move and is not tracked.
+-- * The rising height is different per jump type, so each entry has its own
+--   usable_from. The entry-level usable_from below is only the Line: the lowest
+--   of the four (Peter: draw the lowest one only).
+-- * "usable_from" is the first frame height the move comes out at on the way
+--   up, "late_usable_floor" the LAST frame height it still comes out at on the
+--   way down (the next frame is already too low). window_open_t is the first
+--   frame at or above usable_from, window_close_t the last frame at or above
+--   late_usable_floor after the apex, same meaning as Gouki's numbers.
+-- * The move is confirmed by an action id, not an animation: air down LK 262199,
+--   MK 262201, HK 262203.
+-- * Command: direction 3 (down-forward) plus any kick, nothing else works
+--   (input_rule "yun_yang", see jump_apex_yun_yang_wrong_input_label).
+jump_apex_data.yun = {
+  usable_from = 64,
+  directional = true,
+  input_rule = "yun_yang",
+  move_actions = { [262199] = true, [262201] = true, [262203] = true },
+  jump_types = {
+    [12] = {
+      forward = { usable_from = 64, late_usable_floor = 65, apex = 81, apex_label = "Small Jump Apex", total_frames = 37, window_open_t = 12, window_close_t = 27 },
+      neutral = { usable_from = 64, late_usable_floor = 67, apex = 82, apex_label = "Small Jump Apex", total_frames = 37, window_open_t = 12, window_close_t = 27 },
+    },
+    [13] = {
+      forward = { usable_from = 66, late_usable_floor = 67, apex = 80, apex_label = "Big Jump Apex", total_frames = 41, window_open_t = 15, window_close_t = 30 },
+      neutral = { usable_from = 67, late_usable_floor = 64, apex = 99, apex_label = "Big Jump Apex", total_frames = 46, window_open_t = 13, window_close_t = 37 },
+    },
+  },
+}
+jump_apex_data.yun.idle_jump_type = jump_apex_data.yun.jump_types[12].forward -- gauge preview before the first jump
+jump_apex_data.yang = jump_apex_data.yun
+
 -- ---------------------------------------------------------------------------
--- Thing 1: Display tab -- 74 reference line + live position cross,
--- any character
+-- Thing 1: Display tab -- usable-height reference line + live position cross,
+-- P1 only, for whichever character has a jump_apex_data entry
 -- ---------------------------------------------------------------------------
 
 -- Just the usable_from (74) line -- Peter, 2026-11-13: dropped the normal/
 -- big apex lines, only wants this one.
-local function jump_apex_draw_band(_player)
-  local _usable_from = jump_apex_data.gouki.usable_from
+local function jump_apex_draw_band(_player, _data)
+  local _usable_from = _data.usable_from
 
   local _y_from = game_to_screen_space_y(_usable_from)
 
@@ -121,8 +166,24 @@ local function jump_apex_draw_band(_player)
   draw_point(_cross_x, _cross_y, 0xFFFF00FF)
 end
 
+-- Where the Gauge is drawn (Peter, 2026-12-06): above the blue "Usable From"
+-- line and its "Usable From (N)" text, which jump_apex_draw_band draws 9 px
+-- above the line at x=4. The gauge is about 15 px tall, so 26 px up leaves it
+-- a few px clear of that text. x is the same x=4 (special_training_fixed_pos). The y follows
+-- the same usable_from value the line itself uses, so it moves with the
+-- character and with the camera, and sits at the same place whether or not
+-- the Line toggle is on. Falls back to the top-centre spot if P1 has no data.
+local function jump_apex_gauge_pos()
+  local _x, _y = special_training_fixed_pos("air_down_k")
+  local _data = jump_apex_data[P1.char_str]
+  if _data and _data.usable_from then
+    _y = game_to_screen_space_y(_data.usable_from) - 26
+  end
+  return _x, _y
+end
+
 -- ---------------------------------------------------------------------------
--- Thing 2: Special Training mode "Air Down K" -- live event-driven timeline
+-- Thing 2: Display tab toggle "Air Down K Gauge" -- live event-driven timeline
 -- ---------------------------------------------------------------------------
 
 -- tracker for the most recent jump -- reset every takeoff (and on
@@ -151,6 +212,11 @@ local _current_jump = {
   outcome_frame = nil,
   outcome_pos_y = nil,
   previous_pos_y = nil,
+  -- Yun and Yang only (jump_apex_data.*.input_rule == "yun_yang"):
+  previous_action = nil, -- last frame's action id, to catch the frame the move's action starts
+  early_candidate_kick = nil, -- "LK" | "MK" | "HK" of the early press
+  outcome_kick = nil, -- kick of the press that became a miss
+  direction_only_text = false, -- a miss reads direction plus kick, e.g. "3LK +1 y=59", instead of the Too Early / Too Late words
 }
 
 -- separate from the above -- a dedicated wrong-input warning (e.g. "3MK",
@@ -181,7 +247,7 @@ end
 -- other than MK (regardless of direction), or for MK pressed with
 -- anything other than pure down (2) held; nil only for pure down + MK,
 -- where the normal candidate logic below should run instead.
-local function jump_apex_wrong_input_label(_player)
+local function jump_apex_gouki_wrong_input_label(_player)
   if not _player.input.pressed.MK then
     return "no2MK"
   end
@@ -198,10 +264,49 @@ local function jump_apex_wrong_input_label(_player)
   return nil
 end
 
+-- which kick has a pressed edge this frame, "LK" | "MK" | "HK", nil if none
+local function jump_apex_pressed_kick(_player)
+  local _pressed = _player.input.pressed
+  if _pressed.LK then return "LK" end
+  if _pressed.MK then return "MK" end
+  if _pressed.HK then return "HK" end
+  return nil
+end
+
+-- Yun and Yang (Peter, 2026-11-30): the move needs direction 3 (down-forward)
+-- plus any kick (LK, MK or HK all work). Same shape as the Gouki function
+-- above: returns a label for anything that is not a valid input, nil only for
+-- 3 + kick. Peter, 2026-12-06: a press that is not a kick (a punch) reads
+-- "Not a kick", and a kick pressed with any direction other than 3 reads
+-- "Need 3 + K" whatever the direction was and whichever kick it was.
+local function jump_apex_yun_yang_wrong_input_label(_player)
+  local _kick = jump_apex_pressed_kick(_player)
+  if not _kick then
+    return "Not a kick"
+  end
+  local _down = _player.input.down
+  if not _down.down then
+    return "Need 3 + K"
+  end
+  local _facing_right = _player.flip_x ~= 0
+  local _forward = (_facing_right and _down.right) or (not _facing_right and _down.left)
+  if _forward then
+    return nil
+  end
+  return "Need 3 + K"
+end
+
+local function jump_apex_wrong_input_label(_player, _data)
+  if _data.input_rule == "yun_yang" then
+    return jump_apex_yun_yang_wrong_input_label(_player)
+  end
+  return jump_apex_gouki_wrong_input_label(_player)
+end
+
 -- sets the warning and returns true if this press was a wrong-input case,
 -- so callers can skip their own candidate-recording for the same press.
-local function jump_apex_try_wrong_input_warning(_player)
-  local _label = jump_apex_wrong_input_label(_player)
+local function jump_apex_try_wrong_input_warning(_player, _data)
+  local _label = jump_apex_wrong_input_label(_player, _data)
   if not _label then return false end
   jump_apex_input_warning.active = true
   jump_apex_input_warning.text = _label
@@ -239,6 +344,10 @@ local function jump_apex_clear_current_jump()
   _current_jump.outcome_frame = nil
   _current_jump.outcome_pos_y = nil
   _current_jump.previous_pos_y = nil
+  _current_jump.previous_action = nil
+  _current_jump.early_candidate_kick = nil
+  _current_jump.outcome_kick = nil
+  _current_jump.direction_only_text = false
   jump_apex_input_warning.active = false
   jump_apex_input_warning.text = nil
 end
@@ -259,14 +368,33 @@ local function jump_apex_gauge_update(_player, _data)
     -- 2026-11-13 by Peter via [JUMP_APEX_DBG] console trace: neutral jump
     -- reads the exact same action=12/animation=8db0 as forward jump, and
     -- neutral big jump the exact same action=13/animation=8df0 as forward
-    -- big jump. So this tool, which is forward-jump-only (大前跳/普通前跳,
+    -- big jump. So this tool, which is forward-jump-only (normal and big forward jump),
     -- Peter 2026-11-13), also gates on the held direction AT TAKEOFF,
     -- same facing-relative left/right check jump_apex_wrong_input_label
     -- below uses for 1MK/3MK.
     local _facing_right = _player.flip_x ~= 0
     local _is_forward_held = (_facing_right and _player.input.down.right) or (not _facing_right and _player.input.down.left)
+    local _is_back_held = (_facing_right and _player.input.down.left) or (not _facing_right and _player.input.down.right)
 
-    if _is_forward_held then
+    -- Gouki: forward jumps only, one entry per takeoff action. Yun and Yang
+    -- (_data.directional): the entry also depends on the direction held at
+    -- takeoff, forward or neutral, and a back jump is not tracked at all
+    -- (Peter, 2026-11-30: the move cannot be done from a back jump). Their
+    -- takeoff action is 12 or 13 like Gouki's, the direction specific action
+    -- ids (14, 15, 20, 21) only appear a few frames later, so they cannot be
+    -- used here (jump_height_log.txt, 2026-11-30).
+    local _jump_type = nil
+    if _data.directional then
+      if _is_forward_held then
+        _jump_type = _data.jump_types[_player.action].forward
+      elseif not _is_back_held then
+        _jump_type = _data.jump_types[_player.action].neutral
+      end
+    elseif _is_forward_held then
+      _jump_type = _data.jump_types[_player.action]
+    end
+
+    if _jump_type then
       -- fresh takeoff into a RECOGNIZED forward jump (action 12 or 13) only
       -- -- clear the tracker, then set this new jump's own starting fields,
       -- which is what clears the previous jump's result/warning off screen
@@ -284,7 +412,8 @@ local function jump_apex_gauge_update(_player, _data)
       -- animation as forward jump.
       jump_apex_clear_current_jump()
       _current_jump.active = true
-      _current_jump.jump_type = _data.jump_types[_player.action]
+      _current_jump.jump_type = _jump_type
+      _current_jump.direction_only_text = _data.input_rule == "yun_yang"
       _current_jump.takeoff_frame = frame_number
     end
   end
@@ -298,8 +427,8 @@ local function jump_apex_gauge_update(_player, _data)
     -- late_usable_floor's range on the way down (big jump's floor, 77, is
     -- actually ABOVE usable_from 74 -- so right after crossing 74 while
     -- still rising, pos_y sits between 74 and 77, which is < 77 but is NOT
-    -- a too-late case at all; found 2026-11-14 as a real bug, "大跳 0 y=74
-    -- 是紅字" -- a perfect-timing crossing-frame press was wrongly getting
+    -- a too-late case at all; found 2026-11-14 as a real bug, a "0 y=74" readout
+    -- was shown as a miss -- a perfect-timing crossing-frame press was wrongly getting
     -- flagged too_late_miss because the too-late check only looked at
     -- height, not direction). previous_pos_y is guarded since it's nil on
     -- the very first airborne frame. Computed BEFORE is_in_window below so
@@ -318,7 +447,10 @@ local function jump_apex_gauge_update(_player, _data)
     -- press there is already a too_late_miss; normal jump's falling 72-73
     -- band would wrongly show red even though a press there still
     -- succeeds.
-    local _in_window_floor = _current_jump.has_started_descending and _current_jump.jump_type.late_usable_floor or _data.usable_from
+    -- Gouki has one rising height for every jump, Yun and Yang a different one
+    -- per jump type (64 to 67), so a jump type may carry its own usable_from.
+    local _usable_from = _current_jump.jump_type.usable_from or _data.usable_from
+    local _in_window_floor = _current_jump.has_started_descending and _current_jump.jump_type.late_usable_floor or _usable_from
     _current_jump.is_in_window = _player.pos_y >= _in_window_floor
 
     -- early candidate: pure down+MK edge while pos_y is still actually
@@ -336,15 +468,16 @@ local function jump_apex_gauge_update(_player, _data)
     -- (diagonal, or MK with no down at all) short-circuits this via
     -- jump_apex_try_wrong_input_warning -- same height range, same
     -- priority, just a different outcome than a candidate attempt.
-    if not _current_jump.crossed_frame and _player.pos_y < _data.usable_from and not _current_jump.outcome
+    if not _current_jump.crossed_frame and _player.pos_y < _usable_from and not _current_jump.outcome
       and jump_apex_any_attack_pressed(_player)
-      and not jump_apex_try_wrong_input_warning(_player) then
+      and not jump_apex_try_wrong_input_warning(_player, _data) then
       _current_jump.early_candidate_frame = frame_number
       _current_jump.early_candidate_pos_y = _player.pos_y
+      _current_jump.early_candidate_kick = jump_apex_pressed_kick(_player)
     end
 
-    -- first upward crossing of usable_from (74)
-    if not _current_jump.crossed_frame and _player.pos_y >= _data.usable_from then
+    -- first upward crossing of usable_from (74 for Gouki)
+    if not _current_jump.crossed_frame and _player.pos_y >= _usable_from then
       _current_jump.crossed_frame = frame_number
       -- a pending early candidate becomes this jump's final outcome the
       -- instant the window opens -- the move can never come out after an
@@ -354,6 +487,7 @@ local function jump_apex_gauge_update(_player, _data)
         _current_jump.outcome = "early_miss"
         _current_jump.outcome_frame = _current_jump.early_candidate_frame
         _current_jump.outcome_pos_y = _current_jump.early_candidate_pos_y
+        _current_jump.outcome_kick = _current_jump.early_candidate_kick
       end
     end
 
@@ -365,8 +499,8 @@ local function jump_apex_gauge_update(_player, _data)
     -- jump_type's late_usable_floor (the lowest height Peter's confirmed
     -- the move still comes out at -- see jump_apex_data comment above) --
     -- always fails outright, no animation check needed, same certainty as
-    -- early_miss (Peter, 2026-11-14: "最後能成功的高度是 -12 y=72，所以-13
-    -- 開始都是y<72都應該是too late"). Checked BEFORE the pending-attempt
+    -- early_miss (Peter, 2026-11-14: the last successful height was -12 y=72,
+    -- so -13 onward with y<72 should be too late). Checked BEFORE the pending-attempt
     -- candidate below so a below-the-floor press never gets treated as an
     -- unconfirmed attempt waiting on ground truth -- it's already a known
     -- fail. Overwritten on every eligible press while unconfirmed... except
@@ -378,10 +512,11 @@ local function jump_apex_gauge_update(_player, _data)
       and _current_jump.has_started_descending
       and _player.pos_y < _current_jump.jump_type.late_usable_floor
       and jump_apex_any_attack_pressed(_player)
-      and not jump_apex_try_wrong_input_warning(_player) then
+      and not jump_apex_try_wrong_input_warning(_player, _data) then
       _current_jump.outcome = "too_late_miss"
       _current_jump.outcome_frame = frame_number
       _current_jump.outcome_pos_y = _player.pos_y
+      _current_jump.outcome_kick = jump_apex_pressed_kick(_player)
     end
 
     -- attempt candidate: pure down+MK edge any time after first crossing
@@ -424,7 +559,7 @@ local function jump_apex_gauge_update(_player, _data)
     -- the animation is still pending).
     if _current_jump.crossed_frame and not _current_jump.outcome
       and jump_apex_any_attack_pressed(_player)
-      and not jump_apex_try_wrong_input_warning(_player) then
+      and not jump_apex_try_wrong_input_warning(_player, _data) then
       _current_jump.pending_attempt_frame = frame_number
       _current_jump.pending_attempt_pos_y = _player.pos_y
     end
@@ -437,14 +572,24 @@ local function jump_apex_gauge_update(_player, _data)
     -- animation" outcome this file knows about; any other unconfirmed
     -- attempt (above the floor) still just shows nothing rather than
     -- guessing at a fail state for it.
-    if _current_jump.pending_attempt_frame and not _current_jump.outcome
-      and _player.has_animation_just_changed and _player.animation == _data.move_animation then
+    -- Gouki: the move's animation appears. Yun and Yang: the move shows up as
+    -- one of three action ids (LK, MK, HK, Peter 2026-11-30), taken on the
+    -- frame the action changes into one of them.
+    local _move_confirmed
+    if _data.move_actions then
+      _move_confirmed = _data.move_actions[_player.action]
+        and not (_current_jump.previous_action and _data.move_actions[_current_jump.previous_action])
+    else
+      _move_confirmed = _player.has_animation_just_changed and _player.animation == _data.move_animation
+    end
+    if _current_jump.pending_attempt_frame and not _current_jump.outcome and _move_confirmed then
       _current_jump.outcome = "success"
       _current_jump.outcome_frame = _current_jump.pending_attempt_frame
       _current_jump.outcome_pos_y = _current_jump.pending_attempt_pos_y
     end
 
     _current_jump.previous_pos_y = _player.pos_y
+    _current_jump.previous_action = _player.action
   end
 
   if _is_grounded then
@@ -462,8 +607,7 @@ end
 -- them now, so the "[ ]" ticks show immediately alongside the pre-drawn
 -- track rather than ever waiting on live crossing detection.
 local function jump_apex_draw_gauge_body(_record, _tail_frame, _open_t, _close_t)
-  local _x = screen_width - 138 - get_text_width("Juggle: ")
-  local _y = 106
+  local _x, _y = jump_apex_gauge_pos()
   local _label = "Air Down K: "
   local _scale = 2
   local _track_height = 4
@@ -533,8 +677,7 @@ end
 -- accurate even if the actual window timing ever drifts from the
 -- originally-measured sample).
 local function jump_apex_draw_pointer()
-  local _x = screen_width - 138 - get_text_width("Juggle: ")
-  local _y = 106
+  local _x, _y = jump_apex_gauge_pos()
   local _scale = 2
   local _track_height = 4
   local _success_color = 0x10FB00FF
@@ -546,12 +689,11 @@ local function jump_apex_draw_pointer()
   draw_vertical_line(_pointer_x, _y + 5, _y + 11 + _track_height, _pointer_color)
 end
 
-local function jump_apex_draw_gauge()
+local function jump_apex_draw_gauge(_data)
   -- wrong-input warning overrides the gauge entirely -- Peter: don't keep
   -- showing the previous (possibly now-stale) result underneath it.
   if jump_apex_input_warning.active then
-    local _x = screen_width - 138 - get_text_width("Juggle: ")
-    local _y = 106
+    local _x, _y = jump_apex_gauge_pos()
     gui.text(_x + 1, _y, "Air Down K: " .. jump_apex_input_warning.text, 0xE70000FF, text_default_border_color)
     return
   end
@@ -577,12 +719,12 @@ local function jump_apex_draw_gauge()
     return
   end
 
-  -- idle: mode is selected but no jump has happened yet at all -- default
+  -- idle: toggle is on but no jump has happened yet at all -- default
   -- to showing the normal jump's own static timeline (ticks included) as
   -- a preview (Peter, 2026-11-13), not just a bare label, so the gauge is
-  -- visibly "open" at its real eventual width the instant the mode is
-  -- selected.
-  local _default_type = jump_apex_data.gouki.jump_types[12]
+  -- visibly "open" at its real eventual width the instant the toggle is
+  -- turned on.
+  local _default_type = _data.idle_jump_type or _data.jump_types[12]
   jump_apex_draw_gauge_body({ takeoff_frame = 0 }, _default_type.total_frames, _default_type.window_open_t, _default_type.window_close_t)
 end
 
@@ -603,50 +745,53 @@ function special_training_jump_apex_draw()
     return
   end
 
-  if training_settings.display_jump_apex_lines then
-    jump_apex_draw_band(P1)
-  end
-
   local _is_observing = false
 
-  if special_training_mode[training_settings.special_training_current_mode] == "Air Down K" then
-    local _selected_character = jump_apex_lines_character_names[training_settings.jump_apex_lines_character]
-    local _char_str = _selected_character:lower()
-    -- Gouki can be in either slot -- check both rather than assuming P1.
-    -- Hardcoding P1 made facing/direction detection read the WRONG
-    -- player's flip_x/input when Gouki was actually P2, showing wrong
-    -- 1MK/3MK labels on that side (Peter, 2026-11-13).
-    local _player = (P1.char_str == _char_str and P1) or (P2.char_str == _char_str and P2)
-    if _player then
-      local _data = jump_apex_data[_char_str]
-      if _data then
+  if training_settings.display_jump_apex_on then
+    -- P1 only now (Peter, 2026-11-29) -- no more Gouki-in-either-slot check.
+    -- Support is driven purely by jump_apex_data having an entry for P1's
+    -- current char_str, so adding a future character is a one-place change
+    -- there with no separate name list to keep in sync.
+    local _data = jump_apex_data[P1.char_str]
+    if _data then
+      if training_settings.display_jump_apex_lines then
+        jump_apex_draw_band(P1, _data)
+      end
+
+      if training_settings.display_jump_apex_gauge then
         _is_observing = true
-        if _jump_apex_observed_player ~= _player then
-          -- switched which player object we're tracking (character/slot
-          -- changed while this mode stayed selected) -- clear rather than
-          -- risk a stale jump from the PREVIOUSLY observed player getting
-          -- spliced into this one's events.
+        if _jump_apex_observed_player ~= P1 then
+          -- character swapped into/out of a supported one while the Gauge
+          -- toggle stayed on -- clear rather than risk a stale jump from the
+          -- PREVIOUSLY observed player getting spliced into this one's events.
           jump_apex_clear_current_jump()
         end
-        _jump_apex_observed_player = _player
-        jump_apex_gauge_update(_player, _data)
-        jump_apex_draw_gauge()
+        _jump_apex_observed_player = P1
+        jump_apex_gauge_update(P1, _data)
+        jump_apex_draw_gauge(_data)
       end
-    end
-    if not _is_observing then
-      -- same wrong-character hint pattern as 720_trainer.lua's "720 Trainer:
-      -- Hugo Only" -- same gauge position, same colors
-      local _x = screen_width - 138 - get_text_width("Juggle: ")
-      local _y = 106
-      gui.text(_x, _y, string.format("Air Down K: %s Only", _selected_character), 0xFFFFFFFF, 0x00000080)
+    else
+      -- P1 can't do this move -- shows whenever master is Yes, even
+      -- if Gauge and Line are both No (Peter, 2026-11-30 CENTER-HELP: no
+      -- longer gated on "Gauge or Line requested", just on master, since the
+      -- point is to tell the user why neither overlay is available at all).
+      -- Centered on the game screen, both axes, same horizontal-centering
+      -- convention as draw_debug_toast (src/framedata.lua:197): midpoint
+      -- minus half the text's own width. No get_text_height helper exists in
+      -- this codebase to mirror that for the vertical axis, so this uses a
+      -- fixed half-glyph-height offset (4px) off screen_height's midpoint --
+      -- close enough for a readable centered warning, not claimed pixel-exact.
+      local _message = "Air Down K is not available for this character."
+      local _x = screen_width / 2 - get_text_width(_message) / 2
+      local _y = screen_height / 2 - 4
+      gui.text(_x, _y, _message, 0xFFFFFFFF, 0x00000080)
     end
   end
 
   if not _is_observing and _jump_apex_observed_player then
-    -- mode switched away, or the selected character is no longer present
-    -- (match restarted differently, etc.) while a jump was still being
-    -- tracked -- clear now so the next time this mode becomes active again
-    -- it starts clean on the next real takeoff, instead of resuming a
+    -- Gauge toggle turned off, character swapped away from a supported one,
+    -- or master turned off -- clear now so the next time it becomes active
+    -- again it starts clean on the next real takeoff, instead of resuming a
     -- stale tracker that could splice two different jumps' events together
     -- (win-codex POST review, 2026-11-13).
     jump_apex_clear_current_jump()

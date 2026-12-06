@@ -24,7 +24,7 @@ parry_rhythm_sa_history = { events = {}, last_recorded_frame = nil }
 
 function update_parry_rhythm_sa_capture()
   if not training_settings.display_parry_rhythm_sa then return end
-  if training_settings.special_training_current_mode ~= 2 then return end
+  if not training_settings.special_training_parry_on then return end
   if not is_in_match then return end
 
   local _history = input_history[1]
@@ -94,7 +94,7 @@ end
 -- Character is on -- same formula as the "Parry" Special Training gauge in
 -- src/ui/special_training/parry_training.lua
 local function parry_rhythm_sa_bar_position(_player, _default_x, _default_y)
-  if not training_settings.special_training_follow_character then
+  if not training_settings.special_training_parry_follow_character then
     return _default_x, _default_y
   end
   local _px = _player.pos_x - screen_x + emu.screenwidth() / 2
@@ -109,7 +109,7 @@ end
 
 function parry_rhythm_sa_display()
   if not training_settings.display_parry_rhythm_sa then return end
-  if training_settings.special_training_current_mode ~= 2 then return end
+  if not training_settings.special_training_parry_on then return end
   if not is_in_match then return end
 
   local _x, _y = parry_rhythm_sa_bar_position(player_objects[1], 100, 60)

@@ -20,7 +20,7 @@
 | Hotkey | Action |
 |--------|--------|
 | Alt+1 | Return to character select screen |
-| Alt+5 | Start / stop Mission recording |
+| Alt+5 | Start / stop Match recording |
 | Coin (double-tap) | Enter / exit recording mode |
 | Coin (single, in recording mode) | Start / stop recording |
 | Coin (single, in normal mode) | Start / stop replay |

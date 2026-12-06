@@ -14,6 +14,43 @@ function load_training_data()
     _training_settings = {}
   end
 
+  -- The single-choice Special Training "Mode" was replaced by one Yes/No per
+  -- feature (Peter, 2026-12-06). A file saved before that still has
+  -- special_training_current_mode (a place in the old list) and has none of
+  -- the new keys, so the old choice becomes the matching Yes and the old key
+  -- is dropped, which also keeps this from running a second time. Old list
+  -- (v0.36): 1 None, 2 Parry, 3 Charge, 4 Hyakuretsu, 5 Juggle, 6 Tech Throw,
+  -- 7 720, 8 Denjin, 9 Air Down K.
+  local _old_mode = _training_settings.special_training_current_mode
+  if type(_old_mode) == "number" and _training_settings.special_training_parry_on == nil then
+    local _converted = {
+      [2] = "special_training_parry_on",
+      [3] = "special_training_charge_on",
+      [4] = "special_training_hyakuretsu_on",
+      [5] = "display_juggle",
+      [6] = "display_tech_throw",
+      [7] = "display_720_input_detection",
+      [8] = "special_training_denjin_on",
+      [9] = "display_jump_apex_gauge",
+    }
+    if _converted[_old_mode] then
+      _training_settings[_converted[_old_mode]] = true
+    end
+  end
+  _training_settings.special_training_current_mode = nil
+
+  -- Follow Character used to be one shared setting, each gauge has its own now
+  -- (Peter, 2026-12-06): the saved shared value is copied to each of them once
+  local _old_follow = _training_settings.special_training_follow_character
+  if _old_follow ~= nil then
+    for _, _key in ipairs({ "special_training_parry_follow_character", "special_training_charge_follow_character",
+                            "special_training_hyakuretsu_follow_character", "special_training_denjin_follow_character",
+                            "special_training_720_follow_character" }) do
+      if _training_settings[_key] == nil then _training_settings[_key] = _old_follow end
+    end
+    _training_settings.special_training_follow_character = nil
+  end
+
   for _key, _value in pairs(_training_settings) do
     training_settings[_key] = _value
   end

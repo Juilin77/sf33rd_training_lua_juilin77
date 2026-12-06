@@ -37,10 +37,10 @@ refresh_mission_recording_slots_names()
 
 function get_mission_slot_paths(_slot_index)
   return {
-    meta   = string.format("%smission_slot_%d.json",        saved_missions_path, _slot_index),
-    inputs = string.format("%smission_slot_%d.inputs.json", saved_missions_path, _slot_index),
-    state  = string.format("%smission_slot_%d.state.json",  saved_missions_path, _slot_index),
-    fs     = string.format("%smission_slot_%d.fs",          saved_missions_path, _slot_index),
+    meta   = string.format("%smatch_slot_%d.json",        saved_missions_path, _slot_index),
+    inputs = string.format("%smatch_slot_%d.inputs.json", saved_missions_path, _slot_index),
+    state  = string.format("%smatch_slot_%d.state.json",  saved_missions_path, _slot_index),
+    fs     = string.format("%smatch_slot_%d.fs",          saved_missions_path, _slot_index),
   }
 end
 
@@ -211,12 +211,12 @@ function hotkey5()
     -- than the savestate just written below, pairing slot N's inputs with
     -- slot M's savestate file.
     mission_recording_slot_index = training_settings.current_mission_slot
-    mission_recording_savestate_path = string.format("%smission_slot_%d.fs", saved_missions_path, mission_recording_slot_index)
+    mission_recording_savestate_path = string.format("%smatch_slot_%d.fs", saved_missions_path, mission_recording_slot_index)
     savestate.save(savestate.create(mission_recording_savestate_path))
   else
     mission_recording_active = false
     local _end_frame = frame_number
-    local _name = string.format("mission_raw_%s_%s_%d-%d", player_objects[1].char_str, player_objects[2].char_str, mission_recording_start_frame, _end_frame)
+    local _name = string.format("match_%s_sa%s_%s_sa%s_%d-%d", player_objects[1].char_str, tostring(player_objects[1].selected_sa or "?"), player_objects[2].char_str, tostring(player_objects[2].selected_sa or "?"), mission_recording_start_frame, _end_frame)
     local _slot_index = mission_recording_slot_index
     mission_slots[_slot_index].name = _name
     mission_slots[_slot_index].inputs = mission_recording_inputs
@@ -239,8 +239,8 @@ function mission_hud_draw()
   if mission_recording_active then
     local _frame_count = #mission_recording_inputs.p1
     local _slot_index = mission_recording_slot_index
-    local _text = string.format("Mission REC [slot %d] (%d)", _slot_index, _frame_count)
-    gui.text(306, 8, _text, 0xFF4444FF, text_default_border_color)
+    local _text = string.format("Match REC [slot %d] (%d)", _slot_index, _frame_count)
+    gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFF4444FF, text_default_border_color)
   end
 
   if mission_replay_active then
@@ -248,7 +248,7 @@ function mission_hud_draw()
     if _dummy and _dummy.pending_input_sequence then
       local _seq = _dummy.pending_input_sequence
       local _text = string.format("Replay (%d/%d)", _seq.current_frame, #_seq.sequence)
-      gui.text(306, 8, _text, 0xFF44FF44, text_default_border_color)
+      gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFF44FF44, text_default_border_color)
     end
   elseif training_settings.mission_replay_on and not training_settings.recording_mission_mode then
     -- mission_replay_active is a transient flag (not saved to disk, not part

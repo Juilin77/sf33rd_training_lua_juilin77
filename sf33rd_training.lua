@@ -1,6 +1,6 @@
 require("src/startup")
 
--- v0.36
+-- v0.37
 
 print("-----------------------------")
 print("  sf33rd_training.lua - "..script_version.."")
@@ -18,7 +18,7 @@ print("- Enter/exit recording mode by double tapping \"Coin\"")
 print("- In recording mode, press \"Coin\" again to start/stop recording")
 print("- In normal mode, press \"Coin\" to start/stop replay")
 print("- Lua Hotkey 1 (alt+1) to return to character select screen")
-print("- Lua Hotkey 5 (alt+5) to start/stop mission recording")
+print("- Lua Hotkey 5 (alt+5) to start/stop match recording")
 print("")
 
 -- Kudos to indirect contributors:
@@ -117,7 +117,7 @@ log_categories_display =
 
 saved_recordings_path = "saved/recordings/"
 saved_presets_path = "saved/presets/"
-saved_missions_path = "saved/recording_missions/"
+saved_missions_path = "saved/recording_matches/"
 saved_profiles_path = "saved/profiles/"
 training_settings_file = "training_settings.json"
 
@@ -184,7 +184,7 @@ stick_gesture_display = {
   "720",
   "Forward",
   "Back",
-  "Down",
+  "Crouching",
   "Jump",
   "Super Jump",
   "Forward Jump",
@@ -308,18 +308,6 @@ players = {
   "Player 2",
 }
 
-special_training_mode = {
-  "None",
-  "Parry",
-  "Charge",
-  "Hyakuretsu Kyaku (Chun Li)",
-  "Juggle",
-  "Tech Throw",
-  "720",
-  "Denjin Hadoken (Ryu)",
-  "Air Down K",
-}
-
 juggle_disp = { jc = 0, air_time = 0, expired = false, was_airborne = false }
 denjin_disp_reset()
 throw_tech_disp = {
@@ -406,6 +394,7 @@ training_settings = {
   frame_trap_after_mode = 1,
   tech_throws_on = false,
   red_parry_hit_count = 1,
+  effie_decision_log_mode = 0, -- Defense Log: 0 off, 1 full log, 2 input trace only, 3 motion trace (log only, see src/effie/effie_log.lua)
   counter_attack_stick = 1,
   counter_attack_button = 1,
   fast_wakeup_on = false,
@@ -422,7 +411,6 @@ training_settings = {
   display_input = true,
   display_gauges = false,
   display_p1_input_history = false,
-  display_p1_input_history_dynamic = false,
   display_p2_input_history = false,
   display_attack_data = false,
   display_frame_advantage = false,
@@ -467,15 +455,31 @@ training_settings = {
   pattern_replay_mode = 1, -- normal
 
   -- special training
-  special_training_current_mode = 1,
-  special_training_follow_character = true,
+  -- every Special Training feature is its own Yes/No now (Peter, 2026-12-06),
+  -- the old single-choice "Mode" list is gone, see load_training_data in
+  -- src/settings.lua for how an old saved Mode becomes one of these
+  special_training_parry_on = false,
+  special_training_charge_on = false,
+  special_training_hyakuretsu_on = false,
+  special_training_denjin_on = false,
+  -- Follow Character is one setting per gauge (Peter, 2026-12-06), it used to be one shared setting
+  special_training_parry_follow_character = true,
+  special_training_charge_follow_character = true,
+  special_training_hyakuretsu_follow_character = true,
+  special_training_denjin_follow_character = true,
+  special_training_720_follow_character = true,
+  special_training_tech_throw_follow_character = false, -- Tech Throw sits at a fixed spot unless this is turned on
   special_training_parry_forward_on = true,
   special_training_parry_down_on = true,
   special_training_parry_air_on = true,
   special_training_parry_antiair_on = true,
   special_training_charge_overcharge_on = false,
-  jump_apex_lines_character = 1,
   display_jump_apex_lines = false,
+  display_jump_apex_gauge = false,
+  display_jump_apex_on = true, -- master switch; stays on by default so it doesn't suppress an already-on Gauge/Line from under an existing session
+  display_tech_throw = false,
+  display_juggle = false,
+  display_720_input_detection = false,
 }
 
 debug_settings = {
@@ -511,6 +515,361 @@ P2.debug_freeze_frames = false
 P2.debug_animation_frames = false
 P2.debug_standing_state = false
 P2.debug_wake_up = false
+
+-- effie defense engine (Issue #60). Everything effie lives in effie_ctl and src/effie/. Effie is always the
+-- defense engine, there is no menu option. Every call into the effie host is wrapped in pcall. On any error effie is switched off until
+-- the script is reloaded, the dummy stops defending and nothing takes over (see "Failure policy" in docs/effie_port_notes.md).
+effie_active = false
+local effie_ctl =
+{
+  host = nil,
+  failed = false,
+  load_started = false,
+  input_snapshot = nil,  -- shallow copy of the input taken just before update_before
+  wrote = false,         -- update_before returned this frame
+  ran = false,           -- update_before ran this frame, so update_after is due
+  attempted = false,     -- the call site reached run() this frame
+  needs_resync = false,  -- effie skipped frames, reset the host before it runs again
+  prev_final = nil,
+  was_in_match = nil,
+  last_chars = { nil, nil },
+  last_unsupported = nil,
+  ca_armed = false,
+  error_text = nil,
+  notice_lines = nil,
+  notice_frames = 0,
+  logger = nil,          -- decision log (src/effie/effie_log.lua), created on first use
+  logger_broken = false, -- the logger module could not be loaded or created
+  logger_text = nil,
+  logger_frames = 0,
+}
+
+local function effie_copy_table(_t)
+  local _c = {}
+  for _k, _v in pairs(_t) do _c[_k] = _v end
+  return _c
+end
+
+-- best effort, never throws
+function effie_ctl.log(_msg)
+  pcall(function()
+    local _f = io.open((saved_path or "saved/").."effie_core_log.txt", "a")
+    if _f then
+      _f:write(tostring(_msg), "\n")
+      _f:close()
+    end
+  end)
+end
+
+-- Decision log hooks (log only). Everything here is isolated from the defense: a logger problem only switches the logger
+-- off and shows a short text, it never calls effie_ctl.fail and never touches an input. Mode 0 is cheap, not free: a mode lookup per hook, no collection and no I/O.
+function effie_ctl.logger_show(_text)
+  effie_ctl.logger_text = _text
+  effie_ctl.logger_frames = 600
+end
+
+function effie_ctl.lg_inner(_name, _a, _ran, _m)
+  local _lg = effie_ctl.logger
+  if _lg == nil then
+    if effie_ctl.logger_broken then return end
+    local _ok, _res = pcall(function()
+      local _mod = require("src/effie/effie_log")
+      return _mod.new({
+        saved_path = saved_path,
+        hash = function(_s) return string_hash(_s) end,
+        frame_number = function() return frame_number end,
+        in_match = function() return is_in_match end,
+        dummy_prefix = function() return "P"..tostring(dummy.id).." " end,
+        observe = function()
+          if effie_ctl.host and effie_ctl.host.observe then return effie_ctl.host.observe() end
+          return nil
+        end,
+        observe_motion = function()
+          -- mode 3: direct memory reads, valid in every frame, also when Effie skipped or failed
+          if effie_ctl.host and effie_ctl.host.observe_motion then return effie_ctl.host.observe_motion(dummy and dummy.id) end
+          return nil
+        end,
+        settings = function()
+          return training_settings.blocking_style, training_settings.blocking_mode, training_settings.red_parry_hit_count
+        end,
+        show = effie_ctl.logger_show,
+      })
+    end)
+    if not _ok then
+      effie_ctl.logger_broken = true
+      effie_ctl.logger_show("Defense log unavailable")
+      effie_ctl.log("decision log could not start: "..tostring(_res))
+      return
+    end
+    _lg = _res
+    effie_ctl.logger = _lg
+  end
+  if _name == "begin" then
+    _lg:begin_frame(_m)
+  elseif _name == "before" then
+    _lg:before_update(_a, _m)
+  elseif _name == "after_update" then
+    _lg:after_update(_a, _m)
+  elseif _name == "final" then
+    local _state = "sent"
+    if effie_ctl.failed then
+      _state = "failed"
+    elseif is_fightcade_replay then
+      _state = "not_sent"
+    elseif not _ran then
+      _state = "skipped"
+    end
+    _lg:final(_a, _state, _m)
+  end
+end
+
+function effie_ctl.lg(_name, _a, _ran)
+  local _m = training_settings.effie_decision_log_mode
+  if _m ~= 1 and _m ~= 2 and _m ~= 3 then
+    _m = 0
+    local _lg = effie_ctl.logger
+    if _lg == nil or (_lg.mode == 0 and _lg.dead_mode == nil) then return end
+  end
+  pcall(effie_ctl.lg_inner, _name, _a, _ran, _m)
+end
+
+-- Failure policy (2026-11-20, win-codex item A): when Effie fails it stays off until the script is reloaded. The dummy
+-- stops defending, nothing takes over (the legacy defense never runs, game memory writes already done are not undone
+-- because the handover timing is ambiguous), a warning stays on screen and the reason goes to saved/effie_core_log.txt.
+function effie_ctl.fail(_err)
+  if effie_ctl.host and effie_ctl.host.cancel_load then pcall(effie_ctl.host.cancel_load) end
+  effie_active = false
+  effie_ctl.failed = true
+  effie_ctl.ran = false
+  effie_ctl.error_text = string.sub(tostring(_err), 1, 70)
+  effie_ctl.log("effie failed, defense stopped until the script is reloaded: "..tostring(_err))
+end
+
+-- Runs only at reset boundaries (script start, savestate load, match start, match end, character change).
+function effie_ctl.activate()
+  if not effie_ctl.host then
+    local _host = require("src/effie/effie_host")
+    _host.init({ root = "", log = true })
+    effie_ctl.host = _host
+  end
+  local _host = effie_ctl.host
+  _host.reset()
+  -- load only the two match characters plus projectiles, anything already loaded is skipped
+  _host.begin_load(_host.keys_for_chars({ player_objects[1].char_str, player_objects[2].char_str }))
+end
+
+function effie_ctl.boundary()
+  effie_ctl.ran = false
+  effie_ctl.needs_resync = false
+  effie_ctl.ca_armed = false
+  effie_ctl.prev_final = nil
+  effie_active = not effie_ctl.failed
+  if not effie_active then
+    effie_ctl.last_unsupported = nil
+    return
+  end
+  local _ok, _err = pcall(effie_ctl.activate)
+  if not _ok then effie_ctl.fail(_err) end
+end
+
+-- Match start / match end / character change detection, called once per frame right after gamestate_read().
+function effie_ctl.frame_boundary()
+  local _c1 = player_objects[1].char_str
+  local _c2 = player_objects[2].char_str
+  if effie_ctl.was_in_match ~= is_in_match or effie_ctl.last_chars[1] ~= _c1 or effie_ctl.last_chars[2] ~= _c2 then
+    effie_ctl.was_in_match = is_in_match
+    effie_ctl.last_chars[1] = _c1
+    effie_ctl.last_chars[2] = _c2
+    effie_ctl.boundary()
+  end
+end
+
+-- true while our counter attack is armed (counter.sequence set) or its queued sequence is still pending
+function effie_ctl.is_counterattacking()
+  local _c = dummy.counter
+  if _c ~= nil and _c.sequence ~= nil then
+    effie_ctl.ca_armed = true
+    return true
+  end
+  if effie_ctl.ca_armed and dummy.pending_input_sequence ~= nil then
+    return true
+  end
+  effie_ctl.ca_armed = false
+  return false
+end
+
+-- Runs the defense for this frame. Errors propagate to effie_ctl.run, which stops Effie (no takeover by any other engine).
+function effie_ctl.run_inner(_input)
+  local _host = effie_ctl.host
+  if not _host.is_loaded() then
+    -- loading window: effie does nothing and legacy does not run either
+    effie_ctl.needs_resync = true
+    local _done = _host.step_load(0.004)
+    if _done and not _host.is_loaded() then
+      local _errs = _host.load_errors()
+      error("frame data load failed: "..tostring(_errs[1] and _errs[1].message or "unknown"))
+    end
+    return
+  end
+  if not is_in_match then
+    return
+  end
+  if current_recording_state == 4 or mission_replay_active or pattern_replay_active() then
+    effie_ctl.needs_resync = true
+    return
+  end
+  if effie_ctl.needs_resync then
+    _host.reset()
+    effie_ctl.needs_resync = false
+  end
+  local _opt, _unsupported = _host.map_settings(training_settings)
+  local _unsupported_key = #_unsupported > 0 and table.concat(_unsupported, " | ") or "none"
+  if _unsupported_key ~= effie_ctl.last_unsupported then
+    effie_ctl.last_unsupported = _unsupported_key
+    effie_ctl.log("effie settings, unsupported: ".._unsupported_key)
+  end
+  _host.set_recording_state(current_recording_state)
+  _host.set_blocking_options(_opt)
+  _host.set_dummy_id(dummy.id)
+  _host.set_counterattacking(effie_ctl.is_counterattacking())
+  effie_ctl.ran = true
+  effie_ctl.input_snapshot = effie_copy_table(_input)
+  effie_ctl.lg("before", _input)
+  _host.update_before(_input, dummy.id, effie_ctl.prev_final)
+  effie_ctl.wrote = true
+  effie_ctl.lg("after_update", _input)
+  -- pre-parry neutral: the reference clears the dummy's pending sequence, mirror it on ours only when nothing else owns it
+  if _host.consume_clear_request() and dummy.pending_input_sequence and not mission_replay_active
+     and not pattern_replay_active() and current_recording_state ~= 4 then
+    clear_input_sequence(dummy)
+  end
+end
+
+-- Call site of the defense (after update_pose). Always returns true: Effie owns the defense every frame, including
+-- loading, skipped and failed frames. The legacy defense is never called.
+function effie_ctl.run(_input)
+  effie_ctl.attempted = true
+  effie_ctl.ran = false
+  effie_ctl.wrote = false
+  effie_ctl.input_snapshot = nil
+  effie_ctl.lg("begin")
+  local _ok, _err = pcall(effie_ctl.run_inner, _input)
+  if _ok then
+    effie_ctl.input_snapshot = nil
+    return true
+  end
+  local _snapshot = effie_ctl.input_snapshot
+  effie_ctl.input_snapshot = nil
+  effie_ctl.fail(_err)
+  -- an error before update_before returned means effie did not finish driving the input: put the input back exactly
+  -- as it was (best effort, never throws). Inputs owned by pose, recording or replay stay as they were
+  if not effie_ctl.wrote and _snapshot then
+    pcall(function()
+      for _k in pairs(_input) do
+        if _snapshot[_k] == nil then _input[_k] = nil end
+      end
+      for _k, _v in pairs(_snapshot) do _input[_k] = _v end
+    end)
+  end
+  return true
+end
+
+-- After the final joypad.set. Skipped when update_before did not run this frame or under is_fightcade_replay.
+function effie_ctl.after(_input)
+  local _ran = effie_ctl.ran
+  effie_ctl.ran = false
+  -- decision log: final input and the skipped / not_sent / failed states, before every early return below
+  effie_ctl.lg("final", _input, _ran)
+  if effie_active and not effie_ctl.attempted then
+    -- the call site was skipped (mission recording / mission replay), effie missed a frame
+    effie_ctl.needs_resync = true
+  end
+  effie_ctl.attempted = false
+  if not _ran or not effie_active then return end
+  if is_fightcade_replay then
+    effie_ctl.needs_resync = true
+    return
+  end
+  local _ok, _err = pcall(function()
+    local _final = effie_copy_table(_input)
+    effie_ctl.host.update_after(_final)
+    effie_ctl.prev_final = _final
+  end)
+  if not _ok then effie_ctl.fail(_err) end
+end
+
+-- global entry for other modules (profiles) that overwrite the defense settings
+-- profiles: the caller saves the settings itself right afterwards, so this one does not save
+function normalize_defense_settings()
+  effie_ctl.normalize_settings(false)
+end
+
+-- Centered text, 4 px per character (the game font is fixed width), drawn from on_gui after everything else.
+local function effie_draw_centered(_y, _text)
+  local _color = text_default_color or 0xF7FFF7FF
+  local _border = text_default_border_color or 0x101008FF
+  local _x = math.max(2, math.floor((383 - #_text * 4) / 2))
+  pcall(gui.text, _x, _y, _text, _color, _border)
+end
+
+function effie_ctl.draw_message()
+  if effie_ctl.failed then
+    effie_draw_centered(96, "Defense stopped: Effie failed.")
+    effie_draw_centered(106, "Reload the script to retry.")
+    if effie_ctl.error_text then
+      effie_draw_centered(116, effie_ctl.error_text)
+    end
+  end
+  if effie_ctl.logger_frames > 0 and effie_ctl.logger_text then
+    effie_ctl.logger_frames = effie_ctl.logger_frames - 1
+    effie_draw_centered(76, effie_ctl.logger_text)
+  end
+  if effie_ctl.notice_frames and effie_ctl.notice_frames > 0 and effie_ctl.notice_lines then
+    effie_ctl.notice_frames = effie_ctl.notice_frames - 1
+    for _i, _line in ipairs(effie_ctl.notice_lines) do
+      effie_draw_centered(130 + (_i - 1) * 10, _line)
+    end
+  end
+end
+
+-- Settings the Effie engine cannot honour are replaced by supported values when the saved settings are loaded, so
+-- the menu, the stored values and the real behavior always agree (win-codex item B).
+function effie_ctl.normalize_settings(_save)
+  local _s = training_settings
+  local _changed = {}
+  local function _int(_v) return type(_v) == "number" and _v == math.floor(_v) end
+  if not _int(_s.blocking_style) or _s.blocking_style < 1 or _s.blocking_style > 4 then
+    _changed[#_changed + 1] = "Blocking Style"
+    _s.blocking_style = 1
+  end
+  if _s.blocking_mode ~= 1 and _s.blocking_mode ~= 3 then
+    _changed[#_changed + 1] = "Blocking Mode"
+    _s.blocking_mode = 1
+  end
+  if _s.blocking_guard_type ~= 1 then
+    _changed[#_changed + 1] = "Guard Type"
+    _s.blocking_guard_type = 1
+  end
+  if _s.effie_decision_log_mode == nil then
+    _s.effie_decision_log_mode = 0 -- old saved settings
+  elseif _s.effie_decision_log_mode ~= 0 and _s.effie_decision_log_mode ~= 1 and _s.effie_decision_log_mode ~= 2 and _s.effie_decision_log_mode ~= 3 then
+    _changed[#_changed + 1] = "Defense Log"
+    _s.effie_decision_log_mode = 0
+  end
+  if #_changed == 0 then return end
+  local _lines = { "Defense settings reset (not supported):", table.concat(_changed, ", ") }
+  effie_ctl.log("settings reset to supported values: "..table.concat(_changed, ", "))
+  if _save then
+    -- settings file only: save_training_data() would also run backup_recordings(), which has nothing to do with this
+    local _ok, _res = pcall(write_object_to_json_file, training_settings, saved_path..training_settings_file)
+    if not _ok or not _res then
+      _lines[#_lines + 1] = "The settings file could not be saved."
+      effie_ctl.log("settings reset could not be saved: "..tostring(_res))
+    end
+  end
+  effie_ctl.notice_lines = _lines
+  effie_ctl.notice_frames = 600
+end
 
 function on_load_state()
   local _saved_inputs = {}
@@ -558,15 +917,22 @@ function on_load_state()
   clear_input_history()
   clear_printed_geometry()
   emu.speedmode("normal")
+
+  effie_ctl.boundary()
 end
 
 function on_start()
   load_training_data()
+  effie_ctl.normalize_settings(true)
+  effie_ctl.boundary()
   load_frame_data()
   load_missions_from_files()
   emu.speedmode("normal")
 
-  if not developer_mode and not training_settings.recording_mission_mode then
+  -- Match Recording Mode only suppresses the select sequence inside a Fightcade replay (no
+  -- character select there). In practice mode it still runs, so P2 is selected automatically.
+  local _in_fightcade_replay = emu.isreplay and emu.isreplay() or false
+  if not developer_mode and not (training_settings.recording_mission_mode and _in_fightcade_replay) then
     start_character_select_sequence()
   end
 end
@@ -615,6 +981,7 @@ function before_frame()
   -- gamestate
   local _previous_dummy_char_str = player_objects[2].char_str or ""
   gamestate_read()
+  effie_ctl.frame_boundary()
 
   -- load recordings according to P2 character
   if _previous_dummy_char_str ~= player_objects[2].char_str then
@@ -659,7 +1026,9 @@ function before_frame()
     swap_inputs(_input)
   end
 
-  if not swap_characters then
+  -- Replay Match with Play Side 2P swaps the inputs the same way, so the human side is P2 and the
+  -- damage info / frame advantage follow P2 as well
+  if not (swap_characters or _mission_swap) then
     player = player_objects[1]
     dummy = player_objects[2]
   else
@@ -680,14 +1049,19 @@ function before_frame()
   frame_table_update_parry_history()
 
   if replay_mission_item.is_disabled() then training_settings.mission_replay_on = false end
-  if direct_play_item.is_disabled() then training_settings.pattern_replay_on = false end
+  -- Pattern Replay has no menu entry any more, so nothing can switch it on
+  training_settings.pattern_replay_on = false
 
   if not training_settings.recording_mission_mode and not training_settings.mission_replay_on then
     -- pose
     update_pose(_input, dummy, training_settings.pose)
 
     -- blocking
-    update_blocking(_input, player, dummy, training_settings.blocking_mode, training_settings.blocking_style, training_settings.red_parry_hit_count)
+    -- Effie is the only defense engine. update_blocking (legacy) is no longer called from here. After a failure
+    -- (effie_ctl.failed) or before the first boundary the dummy simply does not defend.
+    if effie_active then
+      effie_ctl.run(_input)
+    end
 
     -- fast wake-up
     update_fast_wake_up(_input, player, dummy, training_settings.fast_wakeup_on)
@@ -726,7 +1100,8 @@ function before_frame()
   end
 
   -- character select
-  if not training_settings.recording_mission_mode then
+  -- character select: skipped only inside a Fightcade replay while Match Recording Mode is on
+  if not (training_settings.recording_mission_mode and is_fightcade_replay) then
     update_character_select(_input, training_settings.fast_forward_intro)
   end
 
@@ -736,6 +1111,8 @@ function before_frame()
   if not is_fightcade_replay then
     joypad.set(_input)
   end
+
+  effie_ctl.after(_input)
 
   update_framedata_recording(player_objects[1], projectiles)
   update_idle_framedata_recording(player_objects[2])
@@ -790,16 +1167,8 @@ function on_gui()
     end
 
     -- input history
-    if training_settings.display_p1_input_history_dynamic and training_settings.display_p1_input_history then
-      if player_objects[1].pos_x < 320 then
-        input_history_draw(input_history[1], screen_width - 4, 49, true)
-      else
-        input_history_draw(input_history[1], 4, 49, false)
-      end
-    else
-      if training_settings.display_p1_input_history then input_history_draw(input_history[1], 4, 49, false) end
-      if training_settings.display_p2_input_history then input_history_draw(input_history[2], screen_width - 4, 49, true) end
-    end
+    if training_settings.display_p1_input_history then input_history_draw(input_history[1], 4, 49, false) end
+    if training_settings.display_p2_input_history then input_history_draw(input_history[2], screen_width - 4, 49, true) end
 
     -- controllers
     if training_settings.display_input then
@@ -812,9 +1181,22 @@ function on_gui()
 
     -- attack data
     -- do not show if special training not following character is on, otherwise it will overlap
-    -- exception: juggle and tech throw have fixed-position gauges at y=82, no overlap with damage info at y=49
-    local _st_mode = special_training_mode[training_settings.special_training_current_mode]
-    if training_settings.display_attack_data and (training_settings.special_training_current_mode == 1 or training_settings.special_training_follow_character or _st_mode == "Juggle" or _st_mode == "Tech Throw" or _st_mode == "720") then
+    -- exception: juggle, tech throw, and 720 input detection have fixed-position gauges (juggle
+    -- at y=82, tech throw at y=106, 720 at the height of damage info, see special_training_fixed_pos in
+    -- src/draw.lua), no overlap with damage info at y=49 -- juggle/tech throw/720 moved to independent
+    -- Display toggles (no longer tied to Mode), so they're checked directly
+    -- Damage Info is hidden (the Display Damage Info setting itself is not changed) while a gauge
+    -- that follows the character is on (Peter, 2026-12-06: any feature that is on with its own
+    -- Follow Character on), and also while parry, charge, hyakuretsu or denjin sits at its fixed
+    -- spot near it (own Follow Character off), otherwise they would overlap. So for those four it
+    -- is hidden whenever the feature is on, whichever way Follow Character is set; 720 and Tech Throw
+    -- only hide it while their own Follow Character is on.
+    local _st = training_settings
+    local _st_gauge_hides_damage_info = _st.special_training_parry_on or _st.special_training_charge_on
+      or _st.special_training_hyakuretsu_on or _st.special_training_denjin_on
+      or (_st.display_720_input_detection and _st.special_training_720_follow_character)
+      or (_st.display_tech_throw and _st.special_training_tech_throw_follow_character)
+    if training_settings.display_attack_data and not _st_gauge_hides_damage_info then
       attack_data_display()
     end
 
@@ -924,5 +1306,10 @@ end
 -- registers
 emu.registerstart(on_start)
 emu.registerbefore(before_frame)
-gui.register(on_gui)
+-- the Effie messages are drawn after everything else so no HUD element covers them; an error in on_gui still surfaces
+gui.register(function()
+  local _ok, _err = pcall(on_gui)
+  effie_ctl.draw_message()
+  if not _ok then error(_err, 0) end
+end)
 savestate.registerload(on_load_state)

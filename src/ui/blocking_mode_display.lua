@@ -1,6 +1,7 @@
 -- src/ui/blocking_mode_display.lua
 
 function blocking_mode_display()
+  if effie_active then return end
   if not is_in_match or training_settings.recording_mission_mode or training_settings.blocking_style ~= 2 then return end
   local _blocking_mode = training_settings.blocking_mode
   -- Frame Trap's per-gap gauge hidden for now (2026-10-11 Peter: visual still isn't
