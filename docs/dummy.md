@@ -13,7 +13,6 @@ Blocking, Parry and Red Parry run on the experimental Effie defense engine, a po
 | Hits before Red Parry | Number of hits received before the dummy performs a red parry. Only active when Blocking Style is set to red parry. |
 | Blocking Mode | When the dummy triggers its blocking behavior, only active when Blocking Style is set to block: always or randomly. Combo Only and Frame Trap are not available with the Effie defense engine, so the menu skips them. Set Blocking Style to off if you want the dummy to never block at all. |
 | Guard Type | Fixed to All (normal high/low guard) with the Effie defense engine. Stand Only and Crouch Only are not available, so this row is grayed out. |
-| Defense Log | Diagnostic only, it does not change how the dummy defends. Off, Log, Input Trace or Motion Trace write text files into the `saved/` folder that can be attached to a bug report. |
 | Tech Throws | Whether the dummy attempts to escape throws. |
 | Counter-Attack Move | Stick motion the dummy performs when counter-attacking: QCF, QCB, HCF, HCB, DPF, DPB, HCharge, VCharge, 360, DQCF, 720, forward, back, down, jump, super jump, forward jump, forward super jump, back jump, back super jump, forward dash, back dash, guard jump, Shun Goku Satsu, Kongou Kokuretsu Zan. |
 | Counter-Attack Action | Button the dummy presses for its counter-attack. Set to "recording" to replay a recorded slot instead. |

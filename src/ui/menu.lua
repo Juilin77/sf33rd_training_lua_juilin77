@@ -252,14 +252,6 @@ function create_main_menu()
   end
   mid_distance_height_item.indent = true
 
-  -- Defense Log: the setting is 0 off, 1 log, 2 input trace, 3 motion trace. The list widget is 1 based, so a small proxy maps it.
-  local defense_log_names = { "Off", "Log", "Input Trace", "Motion Trace" }
-  local defense_log_proxy = setmetatable({}, {
-    __index = function() return (training_settings.effie_decision_log_mode or 0) + 1 end,
-    __newindex = function(_, _, _v) training_settings.effie_decision_log_mode = _v - 1 end,
-  })
-  defense_log_item = list_menu_item("Defense Log", defense_log_proxy, "index", defense_log_names)
-
   -- ── main menu construction ─────────────────────────────────────
   -- Recording "Slot": the frame count is drawn by the item itself, so it follows the row when the tab scrolls
   recording_slot_item = list_menu_item("Slot", training_settings, "current_recording_slot", recording_slots_names)
@@ -363,7 +355,6 @@ function create_main_menu()
           frame_trap_hit_count_item,
           frame_trap_after_mode_item,
           hits_before_red_parry_item,
-          defense_log_item,
           checkbox_menu_item("Tech Throws", training_settings, "tech_throws_on"),
           list_menu_item("Counter-Attack Move", training_settings, "counter_attack_stick", stick_gesture_display),
           list_menu_item("Counter-Attack Action", training_settings, "counter_attack_button", button_gesture_display),

@@ -394,7 +394,6 @@ training_settings = {
   frame_trap_after_mode = 1,
   tech_throws_on = false,
   red_parry_hit_count = 1,
-  effie_decision_log_mode = 0, -- Defense Log: 0 off, 1 full log, 2 input trace only, 3 motion trace (log only, see src/effie/effie_log.lua)
   counter_attack_stick = 1,
   counter_attack_button = 1,
   fast_wakeup_on = false,
@@ -538,10 +537,6 @@ local effie_ctl =
   error_text = nil,
   notice_lines = nil,
   notice_frames = 0,
-  logger = nil,          -- decision log (src/effie/effie_log.lua), created on first use
-  logger_broken = false, -- the logger module could not be loaded or created
-  logger_text = nil,
-  logger_frames = 0,
 }
 
 local function effie_copy_table(_t)
@@ -559,78 +554,6 @@ function effie_ctl.log(_msg)
       _f:close()
     end
   end)
-end
-
--- Decision log hooks (log only). Everything here is isolated from the defense: a logger problem only switches the logger
--- off and shows a short text, it never calls effie_ctl.fail and never touches an input. Mode 0 is cheap, not free: a mode lookup per hook, no collection and no I/O.
-function effie_ctl.logger_show(_text)
-  effie_ctl.logger_text = _text
-  effie_ctl.logger_frames = 600
-end
-
-function effie_ctl.lg_inner(_name, _a, _ran, _m)
-  local _lg = effie_ctl.logger
-  if _lg == nil then
-    if effie_ctl.logger_broken then return end
-    local _ok, _res = pcall(function()
-      local _mod = require("src/effie/effie_log")
-      return _mod.new({
-        saved_path = saved_path,
-        hash = function(_s) return string_hash(_s) end,
-        frame_number = function() return frame_number end,
-        in_match = function() return is_in_match end,
-        dummy_prefix = function() return "P"..tostring(dummy.id).." " end,
-        observe = function()
-          if effie_ctl.host and effie_ctl.host.observe then return effie_ctl.host.observe() end
-          return nil
-        end,
-        observe_motion = function()
-          -- mode 3: direct memory reads, valid in every frame, also when Effie skipped or failed
-          if effie_ctl.host and effie_ctl.host.observe_motion then return effie_ctl.host.observe_motion(dummy and dummy.id) end
-          return nil
-        end,
-        settings = function()
-          return training_settings.blocking_style, training_settings.blocking_mode, training_settings.red_parry_hit_count
-        end,
-        show = effie_ctl.logger_show,
-      })
-    end)
-    if not _ok then
-      effie_ctl.logger_broken = true
-      effie_ctl.logger_show("Defense log unavailable")
-      effie_ctl.log("decision log could not start: "..tostring(_res))
-      return
-    end
-    _lg = _res
-    effie_ctl.logger = _lg
-  end
-  if _name == "begin" then
-    _lg:begin_frame(_m)
-  elseif _name == "before" then
-    _lg:before_update(_a, _m)
-  elseif _name == "after_update" then
-    _lg:after_update(_a, _m)
-  elseif _name == "final" then
-    local _state = "sent"
-    if effie_ctl.failed then
-      _state = "failed"
-    elseif is_fightcade_replay then
-      _state = "not_sent"
-    elseif not _ran then
-      _state = "skipped"
-    end
-    _lg:final(_a, _state, _m)
-  end
-end
-
-function effie_ctl.lg(_name, _a, _ran)
-  local _m = training_settings.effie_decision_log_mode
-  if _m ~= 1 and _m ~= 2 and _m ~= 3 then
-    _m = 0
-    local _lg = effie_ctl.logger
-    if _lg == nil or (_lg.mode == 0 and _lg.dead_mode == nil) then return end
-  end
-  pcall(effie_ctl.lg_inner, _name, _a, _ran, _m)
 end
 
 -- Failure policy (2026-11-20, win-codex item A): when Effie fails it stays off until the script is reloaded. The dummy
@@ -734,10 +657,8 @@ function effie_ctl.run_inner(_input)
   _host.set_counterattacking(effie_ctl.is_counterattacking())
   effie_ctl.ran = true
   effie_ctl.input_snapshot = effie_copy_table(_input)
-  effie_ctl.lg("before", _input)
   _host.update_before(_input, dummy.id, effie_ctl.prev_final)
   effie_ctl.wrote = true
-  effie_ctl.lg("after_update", _input)
   -- pre-parry neutral: the reference clears the dummy's pending sequence, mirror it on ours only when nothing else owns it
   if _host.consume_clear_request() and dummy.pending_input_sequence and not mission_replay_active
      and not pattern_replay_active() and current_recording_state ~= 4 then
@@ -752,7 +673,6 @@ function effie_ctl.run(_input)
   effie_ctl.ran = false
   effie_ctl.wrote = false
   effie_ctl.input_snapshot = nil
-  effie_ctl.lg("begin")
   local _ok, _err = pcall(effie_ctl.run_inner, _input)
   if _ok then
     effie_ctl.input_snapshot = nil
@@ -778,8 +698,6 @@ end
 function effie_ctl.after(_input)
   local _ran = effie_ctl.ran
   effie_ctl.ran = false
-  -- decision log: final input and the skipped / not_sent / failed states, before every early return below
-  effie_ctl.lg("final", _input, _ran)
   if effie_active and not effie_ctl.attempted then
     -- the call site was skipped (mission recording / mission replay), effie missed a frame
     effie_ctl.needs_resync = true
@@ -820,10 +738,6 @@ function effie_ctl.draw_message()
       effie_draw_centered(116, effie_ctl.error_text)
     end
   end
-  if effie_ctl.logger_frames > 0 and effie_ctl.logger_text then
-    effie_ctl.logger_frames = effie_ctl.logger_frames - 1
-    effie_draw_centered(76, effie_ctl.logger_text)
-  end
   if effie_ctl.notice_frames and effie_ctl.notice_frames > 0 and effie_ctl.notice_lines then
     effie_ctl.notice_frames = effie_ctl.notice_frames - 1
     for _i, _line in ipairs(effie_ctl.notice_lines) do
@@ -850,12 +764,7 @@ function effie_ctl.normalize_settings(_save)
     _changed[#_changed + 1] = "Guard Type"
     _s.blocking_guard_type = 1
   end
-  if _s.effie_decision_log_mode == nil then
-    _s.effie_decision_log_mode = 0 -- old saved settings
-  elseif _s.effie_decision_log_mode ~= 0 and _s.effie_decision_log_mode ~= 1 and _s.effie_decision_log_mode ~= 2 and _s.effie_decision_log_mode ~= 3 then
-    _changed[#_changed + 1] = "Defense Log"
-    _s.effie_decision_log_mode = 0
-  end
+  _s.effie_decision_log_mode = nil -- the Defense Log option was removed, drop a value saved by an older build
   if #_changed == 0 then return end
   local _lines = { "Defense settings reset (not supported):", table.concat(_changed, ", ") }
   effie_ctl.log("settings reset to supported values: "..table.concat(_changed, ", "))
