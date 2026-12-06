@@ -12,7 +12,7 @@ history.
 v0.37, branch `master`
 
 ## verified_code_commit
-`RELEASE_SHA_PENDING` — the code state the "Completed since last update" and "Verification" sections
+`104f331` — the code state the "Completed since last update" and "Verification" sections
 below actually describe. Updating this file is itself a commit after this one, so don't treat
 this file's own latest commit as equal to `verified_code_commit`; run `git log -1 --
 PROJECT_STATUS.md` for that (`status_source_commit`).
