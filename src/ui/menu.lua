@@ -1,6 +1,15 @@
 -- src/ui/menu.lua
 -- menu definitions: all tab widget definitions and main_menu construction
 
+-- Lua only expands the last call in a list, so several item groups are merged into one table first
+function menu_concat_items(...)
+  local _out = {}
+  for _, _group in ipairs({ ... }) do
+    for _, _item in ipairs(_group) do table.insert(_out, _item) end
+  end
+  return _out
+end
+
 function create_main_menu()
 
   -- ── popup menu ────────────────────────────────────────────
@@ -44,24 +53,6 @@ function create_main_menu()
     button_menu_item("Cancel", function() menu_stack_pop(load_profile_popup) end),
   })
 
-  -- ── _replay_file_item ─────────────────────────────────────
-  _replay_file_item = list_menu_item("Pattern (P2: ?)", replay_import_state, "file_index", replay_import_files)
-  _replay_file_item.is_disabled = pattern_import_disabled
-  _replay_file_item.indent = true
-
-  -- disable Pattern Replay Mode / Pattern Replay until Replay Import: Scan has found at least one pattern
-  -- no_pattern_available() is defined in sf33rd_training.lua (after replay_import_files init)
-
-  -- gray out "Pattern" entry when nothing has been scanned yet
-  -- (left/right are already no-ops on a single-element list, so this only changes the color)
-  local _replay_file_item_orig_draw = _replay_file_item.draw
-  function _replay_file_item:draw(_x, _y, _selected)
-    if no_pattern_available() then
-      gui.text(_x, _y, self.name.." : "..tostring(self.list[self.object[self.property_name]]), text_disabled_color, text_default_border_color)
-      return
-    end
-    _replay_file_item_orig_draw(self, _x, _y, _selected)
-  end
 
   -- ── widget definitions ────────────────────────────────────────
   life_refill_delay_item = integer_menu_item("Life Refill Delay", training_settings, "life_refill_delay", 1, 100, false, 20)
@@ -102,7 +93,7 @@ function create_main_menu()
   counter_attack_random_deviation_item = integer_menu_item("Counter-attack max random deviation", nil, "random_deviation", -600, 600, false, 0, 1)
 
   parry_forward_on_item = checkbox_menu_item("Forward Parry Helper", training_settings, "special_training_parry_forward_on")
-  parry_forward_on_item.is_disabled = function() return training_settings.special_training_current_mode ~= 2 end
+  parry_forward_on_item.is_disabled = function() return not training_settings.special_training_parry_on end
   parry_forward_on_item.indent = true
   parry_down_on_item = checkbox_menu_item("Down Parry Helper", training_settings, "special_training_parry_down_on")
   parry_down_on_item.is_disabled = parry_forward_on_item.is_disabled
@@ -132,7 +123,7 @@ function create_main_menu()
     training_settings.special_training_parry_down_on = false
     training_settings.special_training_parry_air_on = false
     training_settings.special_training_parry_antiair_on = false
-    training_settings.special_training_follow_character = true
+    training_settings.special_training_parry_follow_character = true
   end
   local parry_rhythm_sa_orig_left = parry_rhythm_sa_on_item.left
   local parry_rhythm_sa_orig_right = parry_rhythm_sa_on_item.right
@@ -146,13 +137,47 @@ function create_main_menu()
     _item.right = function(self) _orig_right(self) if self.object[self.property_name] then training_settings.display_parry_rhythm_sa = false end end
   end
 
-  charge_overcharge_on_item = checkbox_menu_item("Display Overcharge", training_settings, "special_training_charge_overcharge_on")
-  charge_overcharge_on_item.is_disabled = function() return training_settings.special_training_current_mode ~= 3 end
+  charge_overcharge_on_item = checkbox_menu_item("Overcharge", training_settings, "special_training_charge_overcharge_on")
+  charge_overcharge_on_item.is_disabled = function() return not training_settings.special_training_charge_on end
   charge_overcharge_on_item.indent = true
 
-  jump_apex_lines_character_item = list_menu_item("Air Down K Character", training_settings, "jump_apex_lines_character", jump_apex_lines_character_names)
-  jump_apex_lines_character_item.is_disabled = function() return special_training_mode[training_settings.special_training_current_mode] ~= "Air Down K" end
-  jump_apex_lines_character_item.indent = true
+  tech_throw_display_item = checkbox_menu_item("Tech Throw", training_settings, "display_tech_throw")
+
+  jump_apex_master_item = checkbox_menu_item("Air Down K", training_settings, "display_jump_apex_on")
+
+  jump_apex_gauge_item = checkbox_menu_item("Gauge", training_settings, "display_jump_apex_gauge")
+  jump_apex_gauge_item.is_disabled = function() return not training_settings.display_jump_apex_on end
+  jump_apex_gauge_item.indent = true
+
+  jump_apex_line_item = checkbox_menu_item("Line", training_settings, "display_jump_apex_lines")
+  jump_apex_line_item.is_disabled = function() return not training_settings.display_jump_apex_on end
+  jump_apex_line_item.indent = true
+
+  input_720_display_item = checkbox_menu_item("720 Input", training_settings, "display_720_input_detection")
+
+  juggle_display_item = checkbox_menu_item("Juggle", training_settings, "display_juggle")
+
+  -- Special Training: one Yes/No per feature instead of the old single-choice
+  -- Mode (Peter, 2026-12-06), so several can be on at once
+  parry_on_item = checkbox_menu_item("Parry", training_settings, "special_training_parry_on")
+  charge_on_item = checkbox_menu_item("Charge", training_settings, "special_training_charge_on")
+  hyakuretsu_on_item = checkbox_menu_item("Hyakuretsu Kyaku (Chun Li)", training_settings, "special_training_hyakuretsu_on")
+  denjin_on_item = checkbox_menu_item("Denjin Hadoken (Ryu)", training_settings, "special_training_denjin_on")
+
+  -- One Follow Character per gauge (Peter, 2026-12-06), each under its own
+  -- feature and grayed out while that feature is off
+  local function make_follow_item(_property_name, _feature_is_on)
+    local _item = checkbox_menu_item("Follow Character", training_settings, _property_name)
+    _item.indent = true
+    _item.is_disabled = function() return not _feature_is_on() end
+    return _item
+  end
+  parry_follow_item = make_follow_item("special_training_parry_follow_character", function() return training_settings.special_training_parry_on end)
+  charge_follow_item = make_follow_item("special_training_charge_follow_character", function() return training_settings.special_training_charge_on end)
+  hyakuretsu_follow_item = make_follow_item("special_training_hyakuretsu_follow_character", function() return training_settings.special_training_hyakuretsu_on end)
+  denjin_follow_item = make_follow_item("special_training_denjin_follow_character", function() return training_settings.special_training_denjin_on end)
+  tech_throw_follow_item = make_follow_item("special_training_tech_throw_follow_character", function() return training_settings.display_tech_throw end)
+  input_720_follow_item = make_follow_item("special_training_720_follow_character", function() return training_settings.display_720_input_detection end)
 
   hits_before_red_parry_item = integer_menu_item("Hits before Red Parry", training_settings, "red_parry_hit_count", 1, 20, true)
   hits_before_red_parry_item.is_disabled = function()
@@ -165,13 +190,24 @@ function create_main_menu()
     return training_settings.blocking_style ~= 2
   end
   blocking_mode_item.indent = true
+  -- Combo Only (2) and Frame Trap (4) are not available with the defense engine: cycling skips them
+  do
+    local _base_left, _base_right = blocking_mode_item.left, blocking_mode_item.right
+    local function _supported(_v) return _v == 1 or _v == 3 end
+    function blocking_mode_item:left()
+      _base_left(self)
+      if not _supported(self.object[self.property_name]) then _base_left(self) end
+    end
+    function blocking_mode_item:right()
+      _base_right(self)
+      if not _supported(self.object[self.property_name]) then _base_right(self) end
+    end
+  end
 
   blocking_guard_type_item = list_menu_item("Guard Type", training_settings, "blocking_guard_type", blocking_guard_type)
   blocking_guard_type_item.is_disabled = function()
-    -- must match blocking_mode_item's own is_disabled (blocking_style ~= 2) too, same
-    -- orphan-avoidance reasoning as frame_trap_hit_count_item below, just for mode==1
-    -- ("Always") instead of ==4
-    return training_settings.blocking_style ~= 2 or training_settings.blocking_mode ~= 1
+    -- Stand Only / Crouch Only are not available with the defense engine (2026-11-20)
+    return true
   end
   blocking_guard_type_item.indent = true
 
@@ -180,61 +216,18 @@ function create_main_menu()
     -- must match blocking_mode_item's own is_disabled (blocking_style ~= 2) too, or this
     -- stays visible as an "orphan" once blocking_mode was left at 4 ("Frame Trap") from a
     -- previous Block-style session and the style gets switched away (2026-10-11 Peter)
-    return training_settings.blocking_style ~= 2 or training_settings.blocking_mode ~= 4
+    -- Frame Trap is not available with the defense engine (2026-11-20)
+    return true
   end
   frame_trap_hit_count_item.indent = true
 
   frame_trap_after_mode_item = list_menu_item("After N Hits", training_settings, "frame_trap_after_mode", frame_trap_after_mode)
   frame_trap_after_mode_item.is_disabled = function()
-    return training_settings.blocking_style ~= 2 or training_settings.blocking_mode ~= 4
+    return true
   end
   frame_trap_after_mode_item.indent = true
 
   display_p2_input_history_item = checkbox_menu_item("Display P2 Input History", training_settings, "display_p2_input_history")
-  display_p2_input_history_item.is_disabled = function() return training_settings.display_p1_input_history_dynamic end
-
-  replay_slot_item = list_menu_item("Raw Mission Slot", training_settings, "current_replay_mission_slot", mission_recording_slots_names)
-  replay_slot_item.is_disabled = function()
-    return not training_settings.replay_raw_mission_menu_on
-  end
-  replay_slot_item.indent = true
-
-  -- disable Replay Mission / Play Side when no non-empty replay slot is selected
-  local function no_replay_slot_selected()
-    if training_settings.current_replay_mission_slot == 1 then return true end
-    local _slot = mission_slots[training_settings.current_replay_mission_slot - 1]
-    return _slot == nil or _slot.name == "none"
-  end
-
-  -- Generate Bookmark Savestates reads the slot picked by "Analyze Raw Mission Slot"
-  -- (2026-10-11 Peter: was wrongly gated on "Raw Mission Slot" above, a separate and
-  -- unrelated selector tied to Replay Raw Mission for Slot)
-  local function no_analyze_slot_selected()
-    if training_settings.current_analyze_raw_slot == 1 then return true end
-    local _slot = mission_slots[training_settings.current_analyze_raw_slot - 1]
-    return _slot == nil or _slot.name == "none"
-  end
-
-  pattern_replay_mode_item = list_menu_item("Pattern Replay Mode", training_settings, "pattern_replay_mode", pattern_replay_mode_options)
-  pattern_replay_mode_item.is_disabled = pattern_import_disabled
-  pattern_replay_mode_item.indent = true
-
-  direct_play_item = checkbox_menu_item("Pattern Replay", training_settings, "pattern_replay_on", nil, {"Start", "Stop"})
-  direct_play_item.is_disabled = pattern_import_disabled
-  direct_play_item.indent = true
-
-  replay_raw_mission_gate_item = checkbox_menu_item("Replay Raw Mission for Slot", training_settings, "replay_raw_mission_menu_on", nil, {"On", "Off"})
-  replay_raw_mission_gate_item.is_disabled = function()
-    return training_settings.recording_mission_mode
-  end
-
-  replay_mission_item = checkbox_menu_item("Replay Raw Mission", training_settings, "mission_replay_on", nil, {"Start", "Stop"})
-  replay_mission_item.is_disabled = function()
-    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on
-  end
-  replay_mission_item.indent = true
-
-  recording_mission_mode_item = checkbox_menu_item("Recording Mission Mode", training_settings, "recording_mission_mode", nil, {"On", "Off"})
 
   change_characters_item = button_menu_item("Select Characters", start_character_select_sequence)
   change_characters_item.is_disabled = function()
@@ -259,7 +252,104 @@ function create_main_menu()
   end
   mid_distance_height_item.indent = true
 
+  -- Defense Log: the setting is 0 off, 1 log, 2 input trace, 3 motion trace. The list widget is 1 based, so a small proxy maps it.
+  local defense_log_names = { "Off", "Log", "Input Trace", "Motion Trace" }
+  local defense_log_proxy = setmetatable({}, {
+    __index = function() return (training_settings.effie_decision_log_mode or 0) + 1 end,
+    __newindex = function(_, _, _v) training_settings.effie_decision_log_mode = _v - 1 end,
+  })
+  defense_log_item = list_menu_item("Defense Log", defense_log_proxy, "index", defense_log_names)
+
   -- ── main menu construction ─────────────────────────────────────
+  -- Recording "Slot": the frame count is drawn by the item itself, so it follows the row when the tab scrolls
+  recording_slot_item = list_menu_item("Slot", training_settings, "current_recording_slot", recording_slots_names)
+  do
+    local _orig_draw = recording_slot_item.draw
+    recording_slot_item.draw = function(self, _x, _y, _selected)
+      _orig_draw(self, _x, _y, _selected)
+      if not training_settings.recording_mission_mode then
+        local _t = string.format("%d frames", #recording_slots[training_settings.current_recording_slot].inputs)
+        gui.text(_x + 73, _y, _t, text_disabled_color, text_default_border_color)
+      end
+    end
+  end
+
+  -- stays usable while Match Recording Mode is on (Peter, 2026-12-01)
+  fast_forward_intro_item = checkbox_menu_item("Speed Up Game Intro", training_settings, "fast_forward_intro")
+
+  -- Match items (Recording tab)
+  -- A Match recording captures a whole match (both players, every frame) into a slot and
+  -- replays it later. Bookmark analysis and Pattern Replay are not part of this tab.
+  recording_mission_mode_item = checkbox_menu_item("Match Recording Mode", training_settings, "recording_mission_mode")
+
+  mission_record_slot_item = list_menu_item("Record Match in Slot", training_settings, "current_mission_slot", mission_slot_names)
+  mission_record_slot_item.is_disabled = function()
+    return not training_settings.recording_mission_mode
+  end
+  mission_record_slot_item.indent = true
+
+  replay_raw_mission_gate_item = checkbox_menu_item("Replay Match for Slot", training_settings, "replay_raw_mission_menu_on")
+  replay_raw_mission_gate_item.is_disabled = function()
+    return training_settings.recording_mission_mode
+  end
+
+  replay_slot_item = list_menu_item("Match Slot", training_settings, "current_replay_mission_slot", mission_recording_slots_names)
+  replay_slot_item.is_disabled = function()
+    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on
+  end
+  replay_slot_item.indent = true
+
+  -- disable Replay Mission / Play Side when no non-empty replay slot is selected
+  local function no_replay_slot_selected()
+    if training_settings.current_replay_mission_slot == 1 then return true end
+    local _slot = mission_slots[training_settings.current_replay_mission_slot - 1]
+    return _slot == nil or _slot.name == "none"
+  end
+
+  mission_play_side_item = list_menu_item("Play Side", training_settings, "mission_play_side", mission_play_side_names)
+  mission_play_side_item.is_disabled = function()
+    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on or no_replay_slot_selected()
+  end
+  mission_play_side_item.indent = true
+
+  replay_mission_item = checkbox_menu_item("Replay Match", training_settings, "mission_replay_on")
+  replay_mission_item.is_disabled = function()
+    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on
+  end
+  replay_mission_item.indent = true
+
+  mission_clear_slot_item = list_menu_item("Clear Match Slot", training_settings, "current_clear_mission_slot", mission_recording_slots_names)
+  mission_clear_slot_item.last_frame_validated = 0
+  mission_clear_slot_item.validate = function(self)
+    if training_settings.current_clear_mission_slot ~= 1 then
+      clear_mission_slot()
+      training_settings.current_clear_mission_slot = 1
+      self.last_frame_validated = frame_number
+    end
+  end
+  mission_clear_slot_item.legend = function() return "LP: Validate | MP: Reset to default" end
+  do
+    local _orig_draw = mission_clear_slot_item.draw
+    mission_clear_slot_item.draw = function(self, _x, _y, _selected)
+      if _selected and self.last_frame_validated > 0 then
+        if frame_number < self.last_frame_validated then self.last_frame_validated = 0 end
+        if frame_number - self.last_frame_validated < 5 then
+          gui.text(_x, _y, "< Clear Match Slot : "..mission_recording_slots_names[training_settings.current_clear_mission_slot].." >", 0xFFFF00FF, text_default_border_color)
+          return
+        end
+      end
+      _orig_draw(self, _x, _y, _selected)
+    end
+  end
+
+  mission_clear_all_item = checkbox_menu_item("Clear All Match Slots", training_settings, "clear_all_raw_slots_on")
+  mission_clear_all_item.validate = function(self)
+    if training_settings.clear_all_raw_slots_on then
+      clear_all_mission_slots()
+    end
+  end
+  mission_clear_all_item.legend = function() return "LP: Clear All" end
+
   main_menu = make_multitab_menu(
     23, 15, 360, 195, -- screen size 383,223
     {
@@ -273,10 +363,11 @@ function create_main_menu()
           frame_trap_hit_count_item,
           frame_trap_after_mode_item,
           hits_before_red_parry_item,
-          checkbox_menu_item("Tech Throws", training_settings, "tech_throws_on", nil, {"On", "Off"}),
+          defense_log_item,
+          checkbox_menu_item("Tech Throws", training_settings, "tech_throws_on"),
           list_menu_item("Counter-Attack Move", training_settings, "counter_attack_stick", stick_gesture_display),
           list_menu_item("Counter-Attack Action", training_settings, "counter_attack_button", button_gesture_display),
-          checkbox_menu_item("Fast Wake Up", training_settings, "fast_wakeup_on", nil, {"On", "Off"}),
+          checkbox_menu_item("Fast Wake Up", training_settings, "fast_wakeup_on"),
         }
       },
       {
@@ -285,7 +376,7 @@ function create_main_menu()
           checkbox_menu_item("Auto Crop First Frames", training_settings, "auto_crop_recording_start"),
           checkbox_menu_item("Auto Crop Last Frames", training_settings, "auto_crop_recording_end"),
           list_menu_item("Replay Mode", training_settings, "replay_mode", slot_replay_mode),
-          list_menu_item("Slot", training_settings, "current_recording_slot", recording_slots_names),
+          recording_slot_item,
           slot_weight_item,
           counter_attack_delay_item,
           counter_attack_random_deviation_item,
@@ -313,7 +404,7 @@ function create_main_menu()
             return _item
           end)(),
           (function()
-            local _item = checkbox_menu_item("Clear All Slots", training_settings, "clear_all_recording_slots_on", nil, {"On", "Off"})
+            local _item = checkbox_menu_item("Clear All Slots", training_settings, "clear_all_recording_slots_on")
             _item.validate = function(self)
               if training_settings.clear_all_recording_slots_on then
                 clear_all_slots()
@@ -323,7 +414,7 @@ function create_main_menu()
             return _item
           end)(),
           (function()
-            local _item = checkbox_menu_item("Save Slot To File", training_settings, "save_slot_to_file_on", nil, {"On", "Off"})
+            local _item = checkbox_menu_item("Save Slot To File", training_settings, "save_slot_to_file_on")
             _item.validate = function(self)
               if training_settings.save_slot_to_file_on then
                 open_save_popup()
@@ -333,7 +424,7 @@ function create_main_menu()
             return _item
           end)(),
           (function()
-            local _item = checkbox_menu_item("Load Slot From File", training_settings, "load_slot_from_file_on", nil, {"On", "Off"})
+            local _item = checkbox_menu_item("Load Slot From File", training_settings, "load_slot_from_file_on")
             _item.validate = function(self)
               if training_settings.load_slot_from_file_on then
                 open_load_popup()
@@ -342,251 +433,14 @@ function create_main_menu()
             _item.legend = function() return "LP: Open" end
             return _item
           end)(),
-        }
-      },
-      {
-        name = "Missions",
-        entries = {
           recording_mission_mode_item,
-          (function()
-            local _item = list_menu_item("Record Raw Mission in Slot", training_settings, "current_mission_slot", mission_slot_names)
-            _item.is_disabled = function()
-              return not training_settings.recording_mission_mode
-            end
-            _item.indent = true
-            return _item
-          end)(),
+          mission_record_slot_item,
           replay_raw_mission_gate_item,
           replay_slot_item,
-          (function()
-            local _item = list_menu_item("Play Side", training_settings, "mission_play_side", mission_play_side_names)
-            _item.is_disabled = function()
-              return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on or no_replay_slot_selected()
-            end
-            _item.indent = true
-            return _item
-          end)(),
+          mission_play_side_item,
           replay_mission_item,
-          (function()
-            local _item = checkbox_menu_item("Analyze Raw Mission for Bookmarks", training_settings, "analyze_raw_mission_on", nil, {"On", "Off"})
-            -- refresh the shared character/file cache on turning this on, same as the
-            -- Clear Bookmark Slot gate below -- otherwise Pattern Character stays stuck
-            -- on "none" until something else happens to trigger a scan first (2026-10-11
-            -- Peter: public users with only the hand-placed patterns/ken/ examples, no
-            -- private scan tool, would otherwise have no way to ever populate this list)
-            local _orig_left, _orig_right = _item.left, _item.right
-            _item.left = function(self)
-              _orig_left(self)
-              if training_settings.analyze_raw_mission_on then refresh_bookmark_clear_chars() end
-            end
-            _item.right = function(self)
-              _orig_right(self)
-              if training_settings.analyze_raw_mission_on then refresh_bookmark_clear_chars() end
-            end
-            return _item
-          end)(),
-          (function()
-            local _item = list_menu_item("Analyze Raw Mission Slot", training_settings, "current_analyze_raw_slot", mission_recording_slots_names)
-            _item.is_disabled = function()
-              return not training_settings.analyze_raw_mission_on
-            end
-            _item.indent = true
-            return _item
-          end)(),
-          (function()
-            -- scan_pattern_analyzer_mode_names only exists if the private
-            -- ../replay-pattern-trainer/lua/bookmark_scan.lua loaded (pcall'd
-            -- dofile in sf33rd_training.lua, silently a no-op without it) — on a
-            -- public-only install the global stays nil, and list_menu_item's
-            -- draw() indexes it unconditionally with no nil guard, crashing
-            -- the whole menu as soon as this item becomes enabled (Analyze
-            -- Raw Mission on). Same fallback-default idiom already used for
-            -- bookmark_clear_char_names (pattern_replay.lua:16, public) so
-            -- the widget always gets a real list regardless of which build
-            -- this is; the actual scan trigger below already has its own
-            -- run_scan_pattern_analyzer guard, so this is purely a display
-            -- fallback, not a functional one.
-            scan_pattern_analyzer_mode_names = scan_pattern_analyzer_mode_names or {"N/A (private scan tool not installed)"}
-            local _item = list_menu_item("Scan Pattern for Character", training_settings, "scan_pattern_analyzer_mode", scan_pattern_analyzer_mode_names)
-            _item.is_disabled = function()
-              return not training_settings.analyze_raw_mission_on
-            end
-            _item.validate = function(self)
-              if run_scan_pattern_analyzer then run_scan_pattern_analyzer() end
-            end
-            _item.legend = function() return "LP: Run" end
-            _item.indent = true
-            return _item
-          end)(),
-          (function()
-            local _item = checkbox_menu_item("Generate Bookmark Savestates", training_settings, "generate_bookmark_savestates_on", nil, {"On", "Off"})
-            -- 2026-10-11 Peter: hidden until the resimulation path is sorted out -- round
-            -- timer freeze during resimulation is fixed, but it also spuriously triggers
-            -- pattern_defense_result's "HIT"/"THROWN" banner (root cause not yet found).
-            -- Revert to `return no_analyze_slot_selected()` once that's resolved.
-            _item.is_disabled = function()
-              return true
-            end
-            _item.validate = function(self)
-              if training_settings.generate_bookmark_savestates_on and generate_bookmark_savestates then
-                generate_bookmark_savestates()
-              end
-            end
-            _item.legend = function() return "LP: Generate" end
-            return _item
-          end)(),
-          (function()
-            -- Pattern Character (2026-10-11 Peter): picks which character's folder the
-            -- "Pattern (P2: ...)" list below browses. Switching is a cache lookup only
-            -- (bookmark_clear_file_cache, built by Scan Pattern / refresh_bookmark_clear_chars),
-            -- no disk re-scan per switch.
-            local _item = list_menu_item("Pattern Character", pattern_browse_char_state, "char_index", bookmark_clear_char_names)
-            _item.is_disabled = function()
-              return not training_settings.analyze_raw_mission_on or #bookmark_clear_char_names <= 1
-            end
-            local _orig_left, _orig_right = _item.left, _item.right
-            _item.left = function(self)
-              _orig_left(self)
-              load_pattern_browse_files()
-            end
-            _item.right = function(self)
-              _orig_right(self)
-              load_pattern_browse_files()
-            end
-            _item.indent = true
-            return _item
-          end)(),
-          _replay_file_item,
-          pattern_replay_mode_item,
-          direct_play_item,
-          -- Clear Raw/Bookmark Slot items moved to the bottom, parent level (no indent,
-          -- per Peter 2026-10-11): they're standalone cleanup actions, not sub-options
-          -- tied to any one step above, so they read better grouped and un-nested.
-          (function()
-            local _item = list_menu_item("Clear Raw Slot", training_settings, "current_clear_mission_slot", mission_recording_slots_names)
-            _item.last_frame_validated = 0
-            _item.validate = function(self)
-              if training_settings.current_clear_mission_slot ~= 1 then
-                clear_mission_slot()
-                training_settings.current_clear_mission_slot = 1
-                self.last_frame_validated = frame_number
-              end
-            end
-            _item.legend = function() return "LP: Validate | MP: Reset to default" end
-            local _orig_draw = _item.draw
-            _item.draw = function(self, _x, _y, _selected)
-              if _selected and self.last_frame_validated > 0 then
-                if frame_number < self.last_frame_validated then self.last_frame_validated = 0 end
-                if frame_number - self.last_frame_validated < 5 then
-                  gui.text(_x, _y, "< Clear Raw Slot : "..mission_recording_slots_names[training_settings.current_clear_mission_slot].." >", 0xFFFF00FF, text_default_border_color)
-                  return
-                end
-              end
-              _orig_draw(self, _x, _y, _selected)
-            end
-            return _item
-          end)(),
-          (function()
-            local _item = checkbox_menu_item("Clear All Raw Slots", training_settings, "clear_all_raw_slots_on", nil, {"On", "Off"})
-            _item.validate = function(self)
-              if training_settings.clear_all_raw_slots_on then
-                clear_all_mission_slots()
-              end
-            end
-            _item.legend = function() return "LP: Clear All" end
-            return _item
-          end)(),
-          -- Clear Bookmark Slot (2026-10-11 Peter): a gate checkbox + two sub-lists,
-          -- instead of one list tied to the Pattern Replay import scan -- that old design
-          -- always showed "none" unless "Scan Pattern for Character" had already run,
-          -- which is impossible once the raw mission that produced it has been cleared.
-          -- This scans replay_output_path directly so it works independently of any raw
-          -- mission slot or scan, for any character, at any time.
-          (function()
-            local _item = checkbox_menu_item("Clear Bookmark Slot", training_settings, "clear_bookmark_mode_on", nil, {"On", "Off"})
-            local _orig_left, _orig_right = _item.left, _item.right
-            _item.left = function(self)
-              _orig_left(self)
-              if training_settings.clear_bookmark_mode_on then refresh_bookmark_clear_chars() end
-            end
-            _item.right = function(self)
-              _orig_right(self)
-              if training_settings.clear_bookmark_mode_on then refresh_bookmark_clear_chars() end
-            end
-            return _item
-          end)(),
-          (function()
-            local _item = list_menu_item("Character", bookmark_clear_char_state, "char_index", bookmark_clear_char_names)
-            _item.is_disabled = function() return not training_settings.clear_bookmark_mode_on end
-            _item.indent = true
-            local _orig_left, _orig_right = _item.left, _item.right
-            _item.left = function(self)
-              _orig_left(self)
-              refresh_bookmark_clear_files()
-            end
-            _item.right = function(self)
-              _orig_right(self)
-              refresh_bookmark_clear_files()
-            end
-            return _item
-          end)(),
-          (function()
-            local _item = list_menu_item("Bookmark Slot", bookmark_clear_state, "file_index", bookmark_clear_names)
-            _item.is_disabled = function()
-              return not training_settings.clear_bookmark_mode_on
-                or bookmark_clear_char_names[bookmark_clear_char_state.char_index] == "none"
-            end
-            _item.indent = true
-            _item.last_frame_validated = 0
-            _item.validate = function(self)
-              if bookmark_clear_state.file_index ~= 1 then
-                clear_bookmark_pattern()
-                self.last_frame_validated = frame_number
-              end
-            end
-            _item.legend = function() return "LP: Validate" end
-            local _orig_draw = _item.draw
-            _item.draw = function(self, _x, _y, _selected)
-              if _selected and self.last_frame_validated > 0 then
-                if frame_number < self.last_frame_validated then self.last_frame_validated = 0 end
-                if frame_number - self.last_frame_validated < 5 then
-                  gui.text(_x, _y, "< Bookmark Slot : deleted >", 0xFFFF00FF, text_default_border_color)
-                  return
-                end
-              end
-              _orig_draw(self, _x, _y, _selected)
-            end
-            return _item
-          end)(),
-          (function()
-            local _item = checkbox_menu_item("Clear Chara All Bookmark Slot", training_settings, "clear_chara_all_bookmark_slot_on", nil, {"On", "Off"})
-            _item.is_disabled = function()
-              return not training_settings.clear_bookmark_mode_on
-                or bookmark_clear_char_names[bookmark_clear_char_state.char_index] == "none"
-            end
-            _item.indent = true
-            _item.validate = function(self)
-              if training_settings.clear_chara_all_bookmark_slot_on then
-                clear_chara_all_bookmark_patterns()
-              end
-            end
-            _item.legend = function() return "LP: Clear Chara All" end
-            return _item
-          end)(),
-          -- global, not scoped to the selected Character AND not gated behind the Clear
-          -- Bookmark Slot On/Off toggle -- mirrors Clear All Raw Slots exactly (always
-          -- visible, 2026-10-11 Peter: this deletes every character's bookmarks in one
-          -- shot, so it must stay visible even while Clear Bookmark Slot itself is Off)
-          (function()
-            local _item = checkbox_menu_item("Clear All Bookmark Slot", training_settings, "clear_all_bookmark_slot_on", nil, {"On", "Off"})
-            _item.validate = function(self)
-              if training_settings.clear_all_bookmark_slot_on then
-                clear_all_bookmark_patterns_global()
-              end
-            end
-            _item.legend = function() return "LP: Clear All" end
-            return _item
-          end)(),
+          mission_clear_slot_item,
+          mission_clear_all_item,
         }
       },
       {
@@ -595,7 +449,6 @@ function create_main_menu()
           checkbox_menu_item("Display Controllers", training_settings, "display_input"),
           checkbox_menu_item("Display Gauges Numbers", training_settings, "display_gauges"),
           checkbox_menu_item("Display P1 Input History", training_settings, "display_p1_input_history"),
-          checkbox_menu_item("Dynamic P1 Input History", training_settings, "display_p1_input_history_dynamic"),
           display_p2_input_history_item,
           checkbox_menu_item("Display Damage Info", training_settings, "display_attack_data"),
           checkbox_menu_item("Display Frame Advantage", training_settings, "display_frame_advantage"),
@@ -611,7 +464,6 @@ function create_main_menu()
           mid_distance_height_item,
           p1_distances_reference_point_item,
           p2_distances_reference_point_item,
-          checkbox_menu_item("Air Down K Lines", training_settings, "display_jump_apex_lines"),
         }
       },
       {
@@ -631,7 +483,7 @@ function create_main_menu()
           meter_refill_delay_item,
           checkbox_menu_item("Infinite Super Art Time", training_settings, "infinite_sa_time"),
           integer_menu_item("Music Volume", training_settings, "music_volume", 0, 10, false, 10),
-          checkbox_menu_item("Speed Up Game Intro", training_settings, "fast_forward_intro"),
+          fast_forward_intro_item,
           list_menu_item("Ping Delay", training_settings, "ping_delay", ping_delay_names),
           (function()
             local _item = button_menu_item("Save Profile", open_save_profile_popup)
@@ -666,23 +518,12 @@ function create_main_menu()
       {
         name = "Special Training",
         entries = {
-          list_menu_item("Mode", training_settings, "special_training_current_mode", special_training_mode),
-          (function()
-            local _item = checkbox_menu_item("Follow Character", training_settings, "special_training_follow_character")
-            _item.is_disabled = function()
-              local _m = training_settings.special_training_current_mode
-              return _m == 1 or special_training_mode[_m] == "Juggle" or special_training_mode[_m] == "Tech Throw" or special_training_mode[_m] == "Air Down K"
-            end
-            _item.indent = true
-            return _item
-          end)(),
-          parry_forward_on_item,
-          parry_down_on_item,
-          parry_air_on_item,
-          parry_antiair_on_item,
-          parry_rhythm_sa_on_item,
-          charge_overcharge_on_item,
-          jump_apex_lines_character_item,
+          unpack(menu_concat_items(
+            { parry_on_item, parry_follow_item, parry_forward_on_item, parry_down_on_item, parry_air_on_item, parry_antiair_on_item, parry_rhythm_sa_on_item },
+            { charge_on_item, charge_follow_item, charge_overcharge_on_item },
+            { hyakuretsu_on_item, hyakuretsu_follow_item, denjin_on_item, denjin_follow_item, juggle_display_item, tech_throw_display_item, tech_throw_follow_item, input_720_display_item, input_720_follow_item },
+            { jump_apex_master_item, jump_apex_gauge_item, jump_apex_line_item }
+          )),
         }
       },
     },
@@ -690,24 +531,16 @@ function create_main_menu()
       save_training_data()
     end,
     function(_menu)
-      -- recording slots special display
-      if _menu.main_menu_selected_index == 2 and not training_settings.recording_mission_mode then
-        local _t = string.format("%d frames", #recording_slots[training_settings.current_recording_slot].inputs)
-        gui.text(_menu.left + 83, _menu.top + 23 + 3 * menu_y_interval, _t, text_disabled_color, text_default_border_color)
-      end
+      -- Special Training tab: feature descriptions. All hide as soon as the
+      -- cursor leaves the row they belong to (Peter, 2026-11-30
+      -- CENTER-HELP-FOLLOWUP), same rule as every other explanation on this
+      -- tab. Each one is keyed by its own toggle's item identity and shows
+      -- only while that feature is on (the old single-choice Mode row is
+      -- gone, Peter 2026-12-06).
+      local _st_current_entry = not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 5
+        and _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index] or nil
 
-      -- Special Training tab: mode descriptions
-      if _menu.main_menu_selected_index == 6 and special_training_mode[training_settings.special_training_current_mode] == "Tech Throw" then
-        local _dx = _menu.left + 160
-        local _dy = _menu.top + 23
-        local _c = text_disabled_color
-        local _b = text_default_border_color
-        gui.text(_dx, _dy,      "Green bar: 5F tech window (press LP+LK)", _c, _b)
-        gui.text(_dx, _dy + 10, "Orange bar: fwd/down parry validity", _c, _b)
-        gui.text(_dx, _dy + 20, "Parry active = can't tech throw", _c, _b)
-      end
-
-      if _menu.main_menu_selected_index == 6 and special_training_mode[training_settings.special_training_current_mode] == "Parry" then
+      if _st_current_entry == parry_on_item and training_settings.special_training_parry_on then
         local _dx = _menu.left + 160
         local _dy = _menu.top + 23
         local _c = text_disabled_color
@@ -715,138 +548,132 @@ function create_main_menu()
         local _miss_c = 0xE70000FF
         local _success_c = 0x10FB00FF
 
-        if training_settings.display_parry_rhythm_sa then
-          -- Parry Rhythm - SA is on: replace the Parry Helper legend with the rhythm one
-          gui.text(_dx, _dy, "Goal: 17F between two forward taps", _c, _b)
+        gui.text(_dx, _dy, "+N", _miss_c, _b)
+        gui.text(_dx + get_text_width("+N"), _dy, ": Pressed N frames late, need to be faster", _c, _b)
 
-          gui.text(_dx, _dy + 10, "+N", _miss_c, _b)
-          gui.text(_dx + get_text_width("+N"), _dy + 10, ": Gap N frames too long, be faster", _c, _b)
+        gui.text(_dx, _dy + 10, "-N", _miss_c, _b)
+        gui.text(_dx + get_text_width("-N"), _dy + 10, ": Pressed N frames early, need to be slower", _c, _b)
 
-          gui.text(_dx, _dy + 20, "-N", _miss_c, _b)
-          gui.text(_dx + get_text_width("-N"), _dy + 20, ": Gap N frames too short, be slower", _c, _b)
-
-          gui.text(_dx, _dy + 30, "0", _success_c, _b)
-          gui.text(_dx + get_text_width("0"), _dy + 30, ": Perfect", _c, _b)
-        else
-          gui.text(_dx, _dy, "+N", _miss_c, _b)
-          gui.text(_dx + get_text_width("+N"), _dy, ": Pressed N frames late, need to be faster", _c, _b)
-
-          gui.text(_dx, _dy + 10, "-N", _miss_c, _b)
-          gui.text(_dx + get_text_width("-N"), _dy + 10, ": Pressed N frames early, need to be slower", _c, _b)
-
-          gui.text(_dx, _dy + 20, "Success ", _c, _b)
-          gui.text(_dx + get_text_width("Success "), _dy + 20, "-#", _success_c, _b)
-          gui.text(_dx + get_text_width("Success -#"), _dy + 20, ": frames into window", _c, _b)
-          gui.text(_dx, _dy + 30, "(closer to 0 is better)", _c, _b)
-        end
+        gui.text(_dx, _dy + 20, "Success ", _c, _b)
+        gui.text(_dx + get_text_width("Success "), _dy + 20, "-#", _success_c, _b)
+        gui.text(_dx + get_text_width("Success -#"), _dy + 20, ": frames into window", _c, _b)
+        gui.text(_dx, _dy + 30, "(closer to 0 is better)", _c, _b)
       end
 
-      if _menu.main_menu_selected_index == 6 and special_training_mode[training_settings.special_training_current_mode] == "Juggle" then
+      -- Parry Rhythm - SA: split out from the Parry block above; it has its
+      -- own Yes/No and its own explanatory content, keyed by its own item
+      -- identity (the row is only usable while Parry is on, since its
+      -- is_disabled already enforces that).
+      if _st_current_entry == parry_rhythm_sa_on_item and training_settings.display_parry_rhythm_sa then
         local _dx = _menu.left + 160
         local _dy = _menu.top + 23
         local _c = text_disabled_color
         local _b = text_default_border_color
-        gui.text(_dx, _dy,      "Gauge: remaining air hitstun", _c, _b)
-        gui.text(_dx, _dy + 10, "Ticks: initial frames by juggle count", _c, _b)
-        gui.text(_dx, _dy + 20, "1->121  2->101  3->81  4->61", _c, _b)
-        gui.text(_dx, _dy + 30, "5->41   6->21   7->11  8->5", _c, _b)
-        gui.text(_dx, _dy + 40, "9->2    10+->1", _c, _b)
+        local _miss_c = 0xE70000FF
+        local _success_c = 0x10FB00FF
+
+        gui.text(_dx, _dy, "Goal: 17F between two forward taps", _c, _b)
+
+        gui.text(_dx, _dy + 10, "+N", _miss_c, _b)
+        gui.text(_dx + get_text_width("+N"), _dy + 10, ": Gap N frames too long, be faster", _c, _b)
+
+        gui.text(_dx, _dy + 20, "-N", _miss_c, _b)
+        gui.text(_dx + get_text_width("-N"), _dy + 20, ": Gap N frames too short, be slower", _c, _b)
+
+        gui.text(_dx, _dy + 30, "0", _success_c, _b)
+        gui.text(_dx + get_text_width("0"), _dy + 30, ": Perfect", _c, _b)
+      end
+
+      -- Tech Throw and Juggle legends, moved back here from the Display tab
+      if _st_current_entry == tech_throw_display_item and training_settings.display_tech_throw then
+        local _dx = _menu.left + 160
+        local _dy = _menu.top + 23
+        gui.text(_dx, _dy,      "Green bar: 5F tech window (press LP+LK)", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 10, "Orange bar: fwd/down parry validity", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 20, "Parry active = can't tech throw", text_disabled_color, text_default_border_color)
+      end
+
+      if _st_current_entry == juggle_display_item and training_settings.display_juggle then
+        local _dx = _menu.left + 160
+        local _dy = _menu.top + 23
+        gui.text(_dx, _dy,      "Gauge: remaining air hitstun", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 10, "Ticks: initial frames by juggle count", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 20, "1->121  2->101  3->81  4->61", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 30, "5->41   6->21   7->11  8->5", text_disabled_color, text_default_border_color)
+        gui.text(_dx, _dy + 40, "9->2    10+->1", text_disabled_color, text_default_border_color)
       end
 
       -- Dummy tab: Blocking Mode explanation in the right-side blank space,
-      -- only while the Blocking Mode entry (index 3) is selected
+      -- only while the Blocking Mode entry (index 3) is selected, on the
+      -- menu's top help line (Peter, 2026-11-30 CENTER-HELP-FOLLOWUP: moved
+      -- off its own row position to the same shared top line as every other
+      -- audited explanation; the selected-row condition itself is unchanged)
       if not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 1 and _menu.sub_menu_selected_index == 3 then
         local _dx = _menu.left + 160
-        local _dy = _menu.top + 23 + (3 - 1) * menu_y_interval - 1
+        local _dy = _menu.top + 23
         local _c = text_disabled_color
         local _b = text_default_border_color
-        if training_settings.blocking_mode == 2 then
-          gui.text(_dx, _dy,      "Combo Only: lets the first hit", _c, _b)
-          gui.text(_dx, _dy + 10, "of each fresh engagement through", _c, _b)
-          gui.text(_dx, _dy + 20, "unblocked. True combos still land", _c, _b)
-          gui.text(_dx, _dy + 30, "(hitstun); gaps get blocked.", _c, _b)
-        elseif training_settings.blocking_mode == 4 then
-          gui.text(_dx, _dy,      "Frame Trap: first N hits of each", _c, _b)
-          gui.text(_dx, _dy + 10, "fresh engagement always connect,", _c, _b)
-          gui.text(_dx, _dy + 20, "gap or not. After that: Block", _c, _b)
-          gui.text(_dx, _dy + 30, "always blocks, Random is 50/50.", _c, _b)
-        end
+        gui.text(_dx, _dy,      "Always and Random only.", _c, _b)
+        gui.text(_dx, _dy + 10, "Combo Only and Frame Trap are not", _c, _b)
+        gui.text(_dx, _dy + 20, "available with the defense engine.", _c, _b)
       end
 
-      -- Missions tab: Pattern Character explanation in the right-side blank space,
-      -- only while the Pattern Character entry (index 11) is selected (2026-10-11 Peter)
-      if not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 3 and _menu.sub_menu_selected_index == 11 then
-        local _dx = _menu.left + 160
-        local _dy = _menu.top + 23 + (11 - 1) * menu_y_interval - 1
-        local _c = text_disabled_color
-        local _b = text_default_border_color
-        gui.text(_dx, _dy,      "Pattern Character: picks which", _c, _b)
-        gui.text(_dx, _dy + 10, "folder the list below reads.", _c, _b)
-        gui.text(_dx, _dy + 20, "Only shows entries if your live", _c, _b)
-        gui.text(_dx, _dy + 30, "P2 char + SA match this pick.", _c, _b)
-      end
-
-      -- Display tab: color legends in the right-side blank space, only while the
-      -- corresponding entry is selected and its display is turned on
-      if not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 4 then
+      -- Display tab: color legends in the right-side blank space, on the
+      -- menu's top help line (Peter, 2026-11-30 CENTER-HELP: the Tech Throw
+      -- legend sat too low anchored to its own row; all toggle-associated
+      -- legends on this tab now share one fixed top-line position instead of
+      -- each tracking its own row -- this is a FIXED SCREEN y, so it still
+      -- lines up at the top of the visible rows even when the tab is
+      -- scrolled), only while the corresponding entry is selected and its
+      -- display is turned on
+      if not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 3 then
         local _legend_x = _menu.left + 160
-        if (_menu.sub_menu_selected_index == 8 or _menu.sub_menu_selected_index == 9) and training_settings.display_frame_table then
-          -- anchored to the "Display Frame Table" row (8) even while "Parry SA Only" (9)
-          -- is selected, so the legend doesn't jump position between the two
-          local _legend_y = _menu.top + 23 + (8 - 1) * menu_y_interval - 1
+        local _legend_y = _menu.top + 23
+        if _menu.sub_menu_selected_index == 7 and training_settings.display_frame_table then
+          -- shown only on the "Display Frame Table" row itself (8); 2026-11-30
+          -- CENTER-HELP-FOLLOWUP: previously also showed on row 9 ("Parry SA
+          -- Only"), an unrelated toggle that happened to sit directly below
           frame_table_legend_display(_legend_x, _legend_y)
-        elseif _menu.sub_menu_selected_index == 10 and training_settings.display_hitboxes then
-          local _legend_y = _menu.top + 23 + (10 - 1) * menu_y_interval - 1
+        elseif _menu.sub_menu_selected_index == 9 and training_settings.display_hitboxes then
           hitbox_legend_display(_legend_x, _legend_y)
         end
       end
     end
   )
 
-  -- ── post-processing: dynamic disable logic ──────────────────────────────
+  -- post-processing: dynamic disable logic
 
-  -- Gray out Dummy (1), Recording (2), Rules (5), Special Training (6) when recording_mission_mode is ON
-  for _, _tab_index in ipairs({1, 2, 5, 6}) do
-    for _, _entry in ipairs(main_menu.content[_tab_index].entries) do
-      local _orig = _entry.is_disabled
-      if _orig then
-        _entry.is_disabled = function() return training_settings.recording_mission_mode or _orig() end
-      else
-        _entry.is_disabled = function() return training_settings.recording_mission_mode end
-      end
-    end
+  -- Entries that stay usable while Match Recording Mode is on: the Match entries of the
+  -- Recording tab (they keep their own is_disabled rules) and Speed Up Game Intro.
+  local _raw_mission_entries = {}
+  for _, _e in ipairs({ recording_mission_mode_item, mission_record_slot_item, replay_raw_mission_gate_item,
+                        replay_slot_item, mission_play_side_item, replay_mission_item,
+                        mission_clear_slot_item, mission_clear_all_item, fast_forward_intro_item }) do
+    _raw_mission_entries[_e] = true
   end
 
-  -- Gray out Dummy (1) when mission_replay_on is ON
-  for _, _entry in ipairs(main_menu.content[1].entries) do
+  local function _disable_while(_entry, _flag_fn)
     local _orig = _entry.is_disabled
     if _orig then
-      _entry.is_disabled = function() return training_settings.mission_replay_on or _orig() end
+      _entry.is_disabled = function() return _flag_fn() or _orig() end
     else
-      _entry.is_disabled = function() return training_settings.mission_replay_on end
+      _entry.is_disabled = _flag_fn
     end
   end
 
-  -- Gray out everything below Record Raw Mission in Slot EXCEPT Clear Raw Slot (14) and
-  -- Clear All Raw Slots (15), which should stay usable even while armed to record: (3) Replay
-  -- Raw Mission for Slot, (4) Raw Mission Slot, (5) Play Side, (6) Replay Raw Mission,
-  -- (7) Analyze Raw Mission for Bookmarks, (8) Analyze Raw Mission Slot, (9) Scan Pattern
-  -- for Character, (10) Generate Bookmark Savestates, (11) Pattern, (12) Pattern Replay Mode,
-  -- (13) Pattern Replay, (16) Clear Bookmark Slot, (17) Character, (18) Bookmark Slot,
-  -- (19) Clear Chara All Bookmark Slot, (20) Clear All Bookmark Slot, in Missions tab (3)
-  -- (2026-10-11: Clear Raw/Bookmark Slot items moved to the bottom of the entries list, and
-  -- Clear Bookmark Slot gained "Character"/"Clear Chara All Bookmark Slot" sub-items --
-  -- indices shifted accordingly. Clear Raw Slot/All Raw Slots stay exempt by their NEW position.)
-  for _, _entry_index in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20}) do
-    local _entry = main_menu.content[3].entries[_entry_index]
-    if _entry then
-      local _orig = _entry.is_disabled
-      if _orig then
-        _entry.is_disabled = function() return training_settings.recording_mission_mode or _orig() end
-      else
-        _entry.is_disabled = function() return training_settings.recording_mission_mode end
+  -- Gray out Dummy (1), Recording (2), Rules (4) and Special Training (5), except the
+  -- entries above, while recording_mission_mode is ON
+  for _, _tab_index in ipairs({1, 2, 4, 5}) do
+    for _, _entry in ipairs(main_menu.content[_tab_index].entries) do
+      if not _raw_mission_entries[_entry] then
+        _disable_while(_entry, function() return training_settings.recording_mission_mode end)
       end
     end
+  end
+
+  -- Gray out Dummy (1) while mission_replay_on is ON
+  for _, _entry in ipairs(main_menu.content[1].entries) do
+    _disable_while(_entry, function() return training_settings.mission_replay_on end)
   end
 
   -- ── debug tab (added only when developer_mode is enabled) ────────────────────────

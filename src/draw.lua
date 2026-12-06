@@ -5,6 +5,39 @@ screen_width = 383
 screen_height = 223
 ground_offset = 23
 
+-- Fixed on-screen positions of three special training readouts that do not
+-- follow the character (Peter, 2026-12-06: Tech Throw and 720 overlapped other
+-- gauges). Kept in one place so Air Down K, 720 and Tech Throw stay in step.
+--   Air Down K: x here (same as the Usable From text); its y follows the blue "Usable From" line,
+--               see jump_apex_gauge_pos in jump_apex_lines.lua. The y below is
+--               only the fallback when P1 has no Air Down K data.
+--   720:        top centre, same height as the first line of Damage Info
+--               (y = 49). Hugo only, so it never shares the screen with Air Down K.
+--   Tech Throw: the right-hand column, where Air Down K used to be.
+-- The round timer is drawn by the game, not by this script, so the y of the
+-- fallback spot is an estimate of "just below the timer", tuned by eye in game.
+-- get_text_width is only used when called (draw time), after tools.lua loads.
+air_down_k_y = 34
+-- 720 sits at the same height as the first line of Damage Info (attack_data.lua,
+-- y = 49), Peter 2026-12-06.
+readout_720_y = 49
+-- Air Down K sits at the same x as the "Usable From (N)" text of the blue line
+-- (jump_apex_draw_band draws it at x=4), Peter 2026-12-06.
+air_down_k_x = 4
+-- 720 stays centred: a fixed left edge half an average Air Down K track (about
+-- 82 px) left of the screen centre.
+air_down_k_half_width = 41
+
+function special_training_fixed_pos(_name)
+  if _name == "air_down_k" then
+    return air_down_k_x, air_down_k_y
+  elseif _name == "720" then
+    return math.floor(screen_width / 2) - air_down_k_half_width, readout_720_y
+  end
+  -- "tech_throw"
+  return screen_width - 138 - get_text_width("Juggle: "), 106
+end
+
 -- # Global variables
 screen_x = 0
 screen_y = 0

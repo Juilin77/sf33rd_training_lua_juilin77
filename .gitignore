@@ -1,7 +1,7 @@
 saved/*.*
 saved/recordings/*.*
-saved/recording_missions/*
-!saved/recording_missions/.gitkeep
+saved/recording_matches/*
+!saved/recording_matches/.gitkeep
 saved/presets/*.*
 !saved/presets/A_Guard_Jump_Back.json
 !saved/presets/A_Guard_Jump_Forward.json

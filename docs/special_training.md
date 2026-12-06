@@ -2,18 +2,29 @@
 
 ![Special Training Menu](../screenshots/special_training_menu.png)
 
-Focused training tools for specific SF3 mechanics. Select a mode from **Special Training → Mode** and close the menu to activate.
+Focused training tools for specific SF3 mechanics. Every feature is its own **Yes/No** in **Special Training**, so several can be on at once. Turn the ones you want on and close the menu to activate. Replay Drills and CPU AI both control P2, so turning one on turns the other off.
 
 | Option | Description |
 |--------|-------------|
-| Mode | Training mode: None / Parry / Charge / Hyakuretsu Kyaku / Juggle / Tech Throw / 720 / Denjin Hadoken (Ryu) / Air Down K (Gouki) |
-| Follow Character | Gauge follows P1's on-screen position. Grayed out in None, Juggle, Tech Throw, and Air Down K modes, and forced on while Parry Rhythm - SA is enabled. |
+| Parry | Parry helpers and the Parry Rhythm - SA trainer, see below. |
+| Follow Character | Under Parry, Charge, Hyakuretsu Kyaku (Chun Li), Denjin Hadoken (Ryu), Tech Throw and 720 Input. Each of them has its own setting: On draws that gauge at P1's on-screen position (centred on the character, 100 px above its feet), Off at a fixed spot. Default On, except Tech Throw which defaults to Off. Grayed out while its own feature is off. Parry's is forced on while Parry Rhythm - SA is enabled. While a gauge with its Follow Character on is showing, Display Damage Info is hidden.
+| Charge | Charge gauge, see below. |
+| Hyakuretsu Kyaku (Chun Li) | Kick button counter, see below. |
+| Denjin Hadoken (Ryu) | SA3 charge gauges, see below. |
+| Juggle | Remaining air hitstun gauge for the dummy, see below. |
+| Tech Throw | Timing gauge for teching a grab, see below. |
+| 720 Input | Hugo's 720° rotation input trainer, see below. |
+| Air Down K | Master switch for the Gauge and Line options. When off, hides Gauge/Line and suppresses both overlays without changing their saved Yes/No choices. |
+| Gauge | Timing trainer for air down+MK (Gouki, Yun, Yang), see below. Independent of Line. |
+| Line | Reference line + position cross, see below. Independent of Gauge. |
+
+Settings saved while Special Training still had a single-choice **Mode** are converted the first time they load: the old choice becomes the matching Yes, and the old shared Follow Character value is copied to each gauge's own Follow Character.
 
 ---
 
-## Parry Mode
+## Parry
 
-![Parry Mode](../screenshots/special_training_parry.png)
+![Parry](../screenshots/special_training_parry.png)
 
 Shows real-time timing gauges for all four parry types. Each gauge has two bars:
 - **Green bar** — validity window (the frame window where a parry input is accepted)
@@ -43,38 +54,42 @@ Trains the forward-tap rhythm for chaining Super Art parries, where two forward 
 
 ---
 
-## Charge Mode
+## Charge
 
-![Charge Mode](../screenshots/special_training_charge.png)
+![Charge](../screenshots/special_training_charge.png)
 
 Shows charge timers for held-input special moves (e.g. Remy's LoV, Urien's Headbutt). Each gauge fills as you hold the required direction. The number on the right shows remaining frames to complete the charge.
 
 | Option | Description |
 |--------|-------------|
-| Display Overcharge | Highlight when charge exceeds the minimum required (overcharge indicator). |
+| Overcharge | Highlight when charge exceeds the minimum required (overcharge indicator). |
 | Follow Character | Gauge follows P1's on-screen position. |
 
 ---
 
-## Hyakuretsu Kyaku Mode (Chun-Li only)
+## Hyakuretsu Kyaku (Chun-Li only)
 
-![Hyakuretsu Kyaku Mode](../screenshots/special_training_hyakuretsu.png)
+![Hyakuretsu Kyaku](../screenshots/special_training_hyakuretsu.png)
 
 Tracks rapid kick button presses for Chun-Li's Hyakuretsu Kyaku. Shows input count for LK / MK / HK and a reset timer bar. The reset timer shows how long until the kick count resets if no button is pressed.
 
 ---
 
-## Juggle Mode
+## Denjin Hadoken (Ryu only)
 
-![Juggle Mode](../screenshots/special_training_juggle.png)
+![Denjin Hadoken](../screenshots/special_training_denjin.png)
 
-Displays the dummy's remaining **air hitstun** (juggle frames) as a gauge with tick marks. Each tick corresponds to a juggle decay threshold — once the gauge drops past a tick, the next hit may not connect. Use this to find the optimal timing and limit for air combos.
+Tracks Ryu's SA3 (Denjin Hadoken) charge with two stacked gauges. Red tick marks on the top gauge mark each level transition.
+
+- **Top bar (orange)** — cumulative charge, driven directly by the game's own charge level/time. Shows the level number (1-5) and the raw frame count (0-160). Freezes at its last value after the Denjin Hadoken is released, and resets at the next SA3 activation's superfreeze flash.
+- **Bottom bar (blue)** — an independent stopwatch for pure charge duration only: it excludes the superfreeze flash and any projectile-flight time, matching Frame Table's own frame count for the charge. Also freezes after release and resets on the next activation.
+- **Follow Character** — gauge follows P1's on-screen position.
 
 ---
 
-## Tech Throw Mode
+## Tech Throw
 
-![Tech Throw Mode](../screenshots/special_training_techthrow.png)
+![Tech Throw](../screenshots/special_training_techthrow.png)
 
 Shows a timing gauge when you are grabbed. Input **LP+LK** within the green window to tech (escape) the throw.
 
@@ -85,9 +100,29 @@ Shows a timing gauge when you are grabbed. Input **LP+LK** within the green wind
 
 ---
 
-## 720 Mode (Hugo only)
+## Air Down K: Gauge
 
-![720 Mode](../screenshots/special_training_720.png)
+![Air Down K Gauge](../screenshots/special_training_air_down_k.png)
+
+Timing trainer for the air down kick of Gouki (air down+MK, Tenma Kuujinkyaku), Yun and Yang. The jump is detected the instant you take off, and its own full timeline is drawn right away rather than growing it live. Gouki is tracked on a normal or big forward jump. Yun and Yang are tracked on a small or big jump, neutral or forward, never a back jump, and their move needs direction 3 (down-forward) plus any kick. P1's character is auto-detected; for any other character it shows **"Air Down K is not available for this character."** instead whenever Gauge or Line is on.
+
+- **Timeline bar** — pre-drawn full width for the detected jump type, with tick marks for the move's usable window and a traveling pointer that's green while the window is open and red otherwise.
+- **Outcome marker and readout** — a green marker and a `±N y=height` readout once a down+MK press is confirmed, where N is the frame offset from the window opening and 0 is the ideal timing. A red marker instead reads `Too Early` if pressed before the window opens, or `Too Late` if pressed after falling back below the move's usable height on the way down; both always fail outright.
+- **Yun and Yang** — the move coming out shows the same green `N y=height` readout. Any kick (LK, MK or HK) works. A kick pressed with any direction other than 3 (down-forward) shows a red `Need 3 + K`, and a button that is not a kick shows a red `Not a kick`. A press with the right input that still misses, too early or too late, shows the same red `Too Early +1 y=59` or `Too Late -16 y=61` readout as Gouki.
+
+---
+
+## Air Down K: Line
+
+![Air Down K Line](../screenshots/display_air_down_k_lines.png)
+
+Draws a horizontal reference line at the move's rising-height threshold (Gouki 74, Yun and Yang 64, the lowest of their four jump types), plus a live position cross on P1. Same P1 character auto-detection as the Gauge above (Gouki, Yun and Yang) — independent only in that Gauge and Line can be turned on/off separately, not in which characters they support.
+
+---
+
+## 720 Input (Hugo only)
+
+![720 Input](../screenshots/special_training_720.png)
 
 Detects Hugo's 720° rotation input using SF3's 11-frame window. Shows an input display and result feedback.
 
@@ -97,24 +132,8 @@ Detects Hugo's 720° rotation input using SF3's 11-frame window. Shows an input 
 
 ---
 
-## Denjin Hadoken Mode (Ryu only)
+## Juggle
 
-![Denjin Hadoken Mode](../screenshots/special_training_denjin.png)
+![Juggle](../screenshots/special_training_juggle.png)
 
-Tracks Ryu's SA3 (Denjin Hadoken) charge with two stacked gauges. Red tick marks on the top gauge mark each level transition.
-
-- **Top bar (orange)** — cumulative charge, driven directly by the game's own charge level/time. Shows the level number (1-5) and the raw frame count (0-160). Freezes at its last value after the Denjin Hadoken is released, and resets at the next SA3 activation's superfreeze flash.
-- **Bottom bar (blue)** — an independent stopwatch for pure charge duration only: it excludes the superfreeze flash and any projectile-flight time, matching Frame Table's own frame count for the charge. Also freezes after release and resets on the next activation.
-- **Follow Character** — gauge follows P1's on-screen position.
-
----
-
-## Air Down K Mode (Gouki only)
-
-![Air Down K Mode](../screenshots/special_training_air_down_k.png)
-
-Timing trainer for air down+MK (Tenma Kuujinkyaku). Only tracks a normal or big forward jump, detected the instant you take off, and draws that jump's own full timeline right away rather than growing it live.
-
-- **Timeline bar** — pre-drawn full width for the detected jump type, with tick marks for the move's usable window and a traveling pointer that's green while the window is open and red otherwise.
-- **Outcome marker and readout** — a green marker and a `±N y=height` readout once a down+MK press is confirmed, where N is the frame offset from the window opening and 0 is the ideal timing. A red marker instead reads `Too Early` if pressed before the window opens, or `Too Late` if pressed after falling back below the move's usable height on the way down; both always fail outright.
-- **Air Down K Character** — which character to track (currently Gouki only).
+Displays the dummy's remaining **air hitstun** (juggle frames) as a gauge with tick marks. Each tick corresponds to a juggle decay threshold — once the gauge drops past a tick, the next hit may not connect. Use this to find the optimal timing and limit for air combos.

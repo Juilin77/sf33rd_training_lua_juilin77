@@ -9,8 +9,7 @@ Toggle various on-screen overlays to visualize game data in real time.
 | Display Controllers | Show a controller icon with live button states for both P1 and P2. |
 | Display Gauges Numbers | Show numeric values for HP, stun, and Super meter for both players. Also enables the Life Loss Indicator (a red bracket showing lost HP above the health bar). |
 | Display P1 Input History | Show a scrolling log of P1's recent inputs. |
-| Dynamic P1 Input History | Auto-scroll P1's input log so the most recent input always appears at the top. When enabled, Display P2 Input History is grayed out. |
-| Display P2 Input History | Show a scrolling log of P2's recent inputs. Grayed out when Dynamic P1 Input History is on. |
+| Display P2 Input History | Show a scrolling log of P2's recent inputs. |
 | Display Damage Info | Show numeric damage values for each hit. |
 | Display Frame Advantage | Show frame advantage or disadvantage after each hit or block. |
 | Display Frame Table | Show the real-time per-frame state timeline for both players (neutral / startup / movement / active / recovery / hitstun / blocked / projectile / parry / invincible). |
@@ -51,7 +50,7 @@ Shows per-hit damage, stun, and combo count in real time. Displays both current-
 
 ![Input History](../screenshots/display_inputhistory.png)
 
-Shows a scrolling input log on screen — P1 on the left, P2 on the right. Each row shows a direction and the frame count it was held. Enable **Dynamic P1 Input History** to auto-scroll so the most recent input always appears at the top.
+Shows a scrolling input log on screen — P1 on the left, P2 on the right. Each row shows a direction and the frame count it was held.
 
 ---
 
@@ -137,11 +136,3 @@ The legend is reduced to 8 states, with all three parry validity windows (forwar
 ![Display Distances](../screenshots/display_distance.png)
 
 Shows real-time distance measurements between P1 and P2 as horizontal lines on screen. Three measurements are displayed: ground distance (at feet), mid-body distance (configurable height), and a second reference line. Configure the height and reference point (character origin or hurtbox edge) for each player.
-
----
-
-## Air Down K Lines
-
-![Air Down K Lines](../screenshots/display_air_down_k_lines.png)
-
-Draws a horizontal reference line at height 74, Gouki's air down+MK (Tenma Kuujinkyaku) rising-height threshold, plus a live position cross on P1. Available with any character selected, and independent of Special Training's Air Down K mode below.

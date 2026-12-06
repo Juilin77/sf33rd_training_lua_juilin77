@@ -109,7 +109,33 @@ function load_pattern_browse_files()
   if #replay_import_files == 0 then table.insert(replay_import_files, "empty") end
   replay_import_state.file_index = 1
   replay_import_char = _char or "(not scanned)"
-  _replay_file_item.name = string.format("Pattern (P2: %s)", _char and string.upper(_char) or "?")
+  if _replay_file_item then _replay_file_item.name = string.format("Pattern (P2: %s)", _char and string.upper(_char) or "?") end
+end
+
+-- positioned / in-place input path (never loads a savestate). Used by the sibling-.fs-less branch of
+-- direct_play_pattern().
+function direct_play_start_input_path(_meta, _inputs)
+  direct_play_superfreeze = _meta.superfreeze
+  direct_play_savestate_based = false
+  direct_play_reset_resources()
+  local _def_target_x, _atk_target_x = compute_positioning_targets(_meta)
+  if _def_target_x then
+    positioning_state = {
+      def_target_x = _def_target_x,
+      atk_target_x = _atk_target_x,
+      time = 0,
+      -- camera that fits both targets (the current camera may put a target outside the legal window and the game then squeezes the players)
+      screen_x = compute_positioning_camera_x(_def_target_x, _atk_target_x),
+      screen_y = memory.readwordsigned(adresses.global.screen_pos_y),
+      inputs = _inputs,
+    }
+    mission_replay_active = true
+  else
+    -- no start_pos in metadata: play in place
+    queue_input_sequence(player_objects[2], _inputs)
+    pattern_defense_start()
+    mission_replay_active = true
+  end
 end
 
 function direct_play_pattern()
@@ -146,25 +172,7 @@ function direct_play_pattern()
     mission_replay_active = true
     savestate.load(savestate.create(_fs_path))
   else
-    direct_play_savestate_based = false
-    direct_play_reset_resources()
-    local _def_target_x, _atk_target_x = compute_positioning_targets(_meta)
-    if _def_target_x then
-      positioning_state = {
-        def_target_x = _def_target_x,
-        atk_target_x = _atk_target_x,
-        time = 0,
-        screen_x = memory.readwordsigned(adresses.global.screen_pos_x),
-        screen_y = memory.readwordsigned(adresses.global.screen_pos_y),
-        inputs = _inputs,
-      }
-      mission_replay_active = true
-    else
-      -- no start_pos in metadata: play in place
-      queue_input_sequence(player_objects[2], _inputs)
-      pattern_defense_start()
-      mission_replay_active = true
-    end
+    direct_play_start_input_path(_meta, _inputs)
   end
 end
 
@@ -225,8 +233,17 @@ function compute_positioning_targets(_meta)
   return _def_target_x, _atk_target_x
 end
 
--- advance positioning: rewrite both positions and freeze the camera every frame,
--- queue the pattern inputs once both players have settled or timeout is reached
+-- camera x for positioned replay: player midpoint clamped to the stage camera limits
+-- (for the T1 test pattern this gives 272, the recorded camera, and 512 for the single-hit patterns)
+function compute_positioning_camera_x(_def_x, _atk_x)
+  local _entry = stage_data.stages[current_stage] or stage_data.stages[0]
+  local _mid = math.floor((_def_x + _atk_x) / 2)
+  return math.min(math.max(_mid, _entry.screen_left), _entry.screen_right)
+end
+
+-- advance positioning: rewrite both positions and the camera every frame. Positions are read back by the
+-- game after at least one emulator frame, and the pattern starts only when both players and their gap match
+-- the targets. Otherwise it is aborted after a bounded wait with an on-screen message, never started wrong.
 function update_pattern_positioning()
   if not positioning_state then return end
   if not is_in_match then
@@ -236,38 +253,52 @@ function update_pattern_positioning()
   local _s = positioning_state
   local _def = player_objects[1]
   local _atk = player_objects[2]
+  local _cam_before = memory.readwordsigned(adresses.global.screen_pos_x)
+  local _written = (_s.total or 0) > 0  -- targets were already written and an emulator frame has run since
 
-  -- freeze camera while teleporting
-  memory.writeword(adresses.global.screen_pos_x, _s.screen_x)
-  memory.writeword(adresses.global.screen_pos_y, _s.screen_y)
-
-  -- defender is human controlled: exact match when grounded, velocity tolerance otherwise
-  local _def_positioned = false
-  if _def.posture == 0 or _def.posture == 0x20 then
-    _def_positioned = _def.pos_x == math.floor(_s.def_target_x)
-  else
-    _def_positioned = math.abs(_s.def_target_x - _def.pos_x) <= math.abs(_def.velocity_x or 0) + 1
-  end
-  local _atk_positioned = _atk.pos_x == math.floor(_s.atk_target_x)
+  -- strict: both observed integer x must equal the written integer targets and the integer gap must match, no velocity tolerance
+  local _def_target_i = math.floor(_s.def_target_x)
+  local _atk_target_i = math.floor(_s.atk_target_x)
+  local _def_positioned = _def.pos_x == _def_target_i
+  local _atk_positioned = _atk.pos_x == _atk_target_i
+  local _gap = _atk.pos_x - _def.pos_x
+  local _gap_target = _atk_target_i - _def_target_i
+  local _gap_ok = _gap == _gap_target
   local _has_moved = math.abs(_def.previous_pos_x - _def.pos_x) >= 3
     or math.abs(_atk.previous_pos_x - _atk.pos_x) >= 3
+  local _ok = _written and _def_positioned and _atk_positioned and _gap_ok
 
-  write_pos_x(_def, _s.def_target_x)
-  write_pos_x(_atk, _s.atk_target_x)
-
-  if not _has_moved then
-    _s.time = _s.time + 1
+  local _reason = nil
+  if _ok then
+    _reason = "positioned"
+  elseif _written and not _has_moved and (_s.time or 0) + 1 >= positioning_timeout then
+    _reason = "abort_stuck_no_move"
+  elseif (_s.total or 0) >= 60 then
+    _reason = "abort_hard_cap"
   end
 
-  -- absolute cap: when targets overlap pushboxes (or a player holds a direction),
-  -- physics moves someone every frame and the no-movement timeout alone never fires
-  _s.total = (_s.total or 0) + 1
-
-  if (_def_positioned and _atk_positioned) or _s.time >= positioning_timeout or _s.total >= 60 then
+  if _reason == "positioned" then
     queue_input_sequence(_atk, _s.inputs)
     pattern_defense_start()
     positioning_state = nil
+    return
+  elseif _reason then
+    positioning_state = nil
+    mission_replay_active = false
+    training_settings.pattern_replay_on = false
+    pattern_defense_result = string.format("POSITION FAILED %s  P1 %d/%d  P2 %d/%d", _reason, _def.pos_x, _def_target_i, _atk.pos_x, _atk_target_i)
+    pattern_defense_result_timer = 300
+    return
   end
+
+  -- camera first, then both positions, every frame until released
+  memory.writeword(adresses.global.screen_pos_x, _s.screen_x)
+  write_pos_x(_def, _s.def_target_x)
+  write_pos_x(_atk, _s.atk_target_x)
+  if not _has_moved then
+    _s.time = (_s.time or 0) + 1
+  end
+  _s.total = (_s.total or 0) + 1
 end
 
 -- superfreeze sync: compensate input sequence timing when actual freeze length differs from recorded one
@@ -524,7 +555,7 @@ function pattern_defense_result_draw()
   if pattern_defense_result and pattern_defense_result_timer > 0 then
     pattern_defense_result_timer = pattern_defense_result_timer - 1
     local _color = 0xFF44FF44
-    if string.find(pattern_defense_result, "HIT") or string.find(pattern_defense_result, "THROWN") then
+    if string.find(pattern_defense_result, "HIT") or string.find(pattern_defense_result, "THROWN") or string.find(pattern_defense_result, "FAILED") then
       _color = 0xFFFF4444
     end
     local _w = get_text_width(pattern_defense_result)
@@ -543,6 +574,6 @@ function pattern_replay_invalidate_scan(_char_str)
     for i = #replay_import_files, 1, -1 do table.remove(replay_import_files, i) end
     table.insert(replay_import_files, "empty")
     replay_import_state.file_index = 1
-    _replay_file_item.name = "Pattern (P2: ?)"
+    if _replay_file_item then _replay_file_item.name = "Pattern (P2: ?)" end
   end
 end

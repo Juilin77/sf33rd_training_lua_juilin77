@@ -10,18 +10,16 @@ The right version of Fightcade can be downloaded [here](https://www.fightcade.co
 **Dummy Control**
 - Counter-attack with any move on frame 1 after hit / block / parry / wake-up
 - Configurable pose: normal, crouching, directional jumps, dashes
-- Auto-block SA supers with pre-block state machine (super freeze detection)
+- Block, Parry and Red Parry on the Effie defense engine (experimental), a port of the defense core from effie3rd's training script
 
 **Recording & Replay**
 - Record and replay input sequences across 8 slots, saved per character
 - Random replay and counter-attack replay modes
-- Save / load slots to files; curated pattern replay
+- Save / load slots to files
 - Save / load named training profiles bundling Dummy settings, Rules settings, and recording slots
 
-**Missions**
-- Raw Mission recording / replay: capture and replay full matches (both players, savestate included) across 10 slots
-- Bookmark Scan: auto-extract attack patterns from a recorded Raw Mission
-- Pattern Replay: play curated or scanned attack patterns against the dummy
+**Match Recording** (Recording tab)
+- Match recording / replay: capture and replay full matches (both players, savestate included) across 10 slots
 
 **Frame Data**
 - Frame Table: startup / active / recovery / cancel frames with projectile and throw support, plus a Parry SA Only mode
@@ -40,7 +38,7 @@ The right version of Fightcade can be downloaded [here](https://www.fightcade.co
 - Stun Mode: normal, no stun, or delayed reset to a set value
 - Ping Delay: simulate network input delay (Off, or 1f to 6f) on P1 inputs
 
-**Special Training**
+**Special Training** (every feature is its own Yes/No, several can be on at once)
 - Parry and Red Parry training, with a red-parry-window reference line (3 frames for normal moves, 2 for Super Arts)
 - Parry Rhythm - SA (17-frame forward-tap rhythm trainer)
 - Tech Throw training, with a startup reference line for normal throws
@@ -55,7 +53,7 @@ The right version of Fightcade can be downloaded [here](https://www.fightcade.co
 - [How to Use](docs/how_to_use.md)
 - [Dummy](docs/dummy.md)
 - [Recording](docs/recording.md)
-- [Missions](docs/missions.md)
+- [Matches](docs/matches.md)
 - [Display](docs/display.md)
 - [Rules](docs/rules.md)
 - [Special Training](docs/special_training.md)
@@ -66,6 +64,11 @@ If you want to be informed when a new version come out and/or discuss the curren
 This training mode is still in development and you may encounter bugs or missing features while using it. Please report any bug on the **#bugs** channel, and any feature request on the **#features** channel of the discord server.
 
 If you wish to contribute or give any feedback, feel free to get in touch or submit pull requests.
+
+## License and credits
+This project is released under the [GNU General Public License v3.0](LICENSE).
+
+It is based on [Grouflon/3rd_training_lua](https://github.com/Grouflon/3rd_training_lua) and incorporates code from effie3rd's version of the 3rd Strike training mode, which is licensed under GPLv3. This includes the physics-based hit prediction module and the parry-validity workaround used for Super Art activation hits. Thanks to both authors.
 
 ## Troubleshooting
 **Q: Missing rom, zip file not found**
@@ -91,6 +94,22 @@ A: Check video settings, you must use "Basic" blitter option with no scanlines i
 A: Install prerequires from [here](https://github.com/TASVideos/BizHawk-Prereqs/releases/latest/)
 
 ## Changelog
+### v0.37 (12/06/2026)
+- [Feature] Add the Effie defense engine (experimental, always on): Blocking, Parry and Red Parry now run on a port of the defense core from effie3rd's training script, see [docs/effie_port_notes.md](docs/effie_port_notes.md). Combo Only and Frame Trap Blocking Modes and Stand Only and Crouch Only Guard Types are not available with it, and a saved value of those is reset when the settings load. The engine needs about 68 MB of memory and loads the frame data of the two match characters when a match starts or a character changes (contribution of @Juilin77)
+- [Feature] Add a Defense Log option to the Dummy tab (Off, Log, Input Trace, Motion Trace) that writes diagnostic text files into `saved/` for bug reports, it does not change how the dummy defends (contribution of @Juilin77)
+- [Feature] Match Recording replaces the Missions tab: record and replay full matches (both players, savestate included) across 10 slots with Alt+5, now at the bottom of the Recording tab. Match files are saved in `saved/recording_matches/` as `match_slot_N`, recordings made with earlier versions in `saved/recording_missions/` as `mission_slot_N` are not picked up automatically (contribution of @Juilin77)
+- [Feature] Air Down K trainer and Air Down K Lines now also cover Yun and Yang (down-forward + any kick), with the wrong-input labels `Not a kick` and `Need 3 + K`. Yang reuses Yun's measured jump data and has not been measured separately (contribution of @Juilin77)
+- [Improvement] Special Training is now one independent Yes/No per feature (Parry, Charge, Hyakuretsu Kyaku, Denjin Hadoken, Juggle, Tech Throw, 720 Input, Air Down K) with indented sub-options instead of a single-choice Mode list, so several can be on at once. Settings saved with the old Mode are converted automatically the first time they load (contribution of @Juilin77)
+- [Improvement] Follow Character is now a separate setting under each gauge (Parry, Charge, Hyakuretsu Kyaku, Denjin Hadoken, Tech Throw, 720 Input) instead of one shared setting. Tech Throw defaults to off, the others to on (contribution of @Juilin77)
+- [Improvement] Display Damage Info is hidden automatically while a Special Training gauge that would overlap it is on, the setting itself is not changed (contribution of @Juilin77)
+- [Improvement] The Air Down K, Tech Throw and 720 Input readouts have their own fixed positions so they no longer overlap other gauges, the Air Down K gauge sits just above the blue Usable From line (contribution of @Juilin77)
+- [Improvement] Damage Info shows the full combo count after Shun Goku Satsu (the 14 extra hits were lost when the game ended the combo on the same frame) (contribution of @Juilin77)
+- [Improvement] Saving a file now reports a failed write or close instead of treating it as saved, and the Match REC HUD is positioned from the screen width (contribution of @Juilin77)
+- [Improvement] The `Down` Counter-Attack Move is now labelled `Crouching` (contribution of @Juilin77)
+- [Fix] Define the on-screen message function that was called every frame since v0.35 but missing from the repository (contribution of @Juilin77)
+- [Chore] Remove the Missions tab entries for Pattern Replay and Bookmark Scan, and the Dynamic P1 Input History option (contribution of @Juilin77)
+- [Docs] Add the GPLv3 license and a credits section, document Match Recording, the Effie defense engine and the new Special Training layout, and update the screenshots (contribution of @Juilin77)
+
 ### v0.36 (11/14/2026)
 - [Feature] Add Gouki Air Down K jump-apex timing trainer (Special Training mode): tracks a normal or big forward jump at takeoff and shows a pre-drawn timeline with a traveling pointer, plus a success / too-early / too-late outcome marker and frame-count readout (contribution of @Juilin77)
 - [Feature] Add Air Down K Lines (Display tab): usable-height reference line for Gouki's air down+MK, available with any character selected (contribution of @Juilin77)

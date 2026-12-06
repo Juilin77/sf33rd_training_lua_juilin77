@@ -138,8 +138,13 @@ function write_object_to_json_file(_object, _file_path)
   end
 
   local _str = json.encode(_object, { indent = true })
-  _f:write(_str)
-  _f:close()
+  -- a failed write or close (disk full, ...) must not be reported as success
+  local _w_ok, _w_err = _f:write(_str)
+  local _c_ok, _c_err = _f:close()
+  if not _w_ok or not _c_ok then
+    print(string.format("Error writing \"%s\": %s", _file_path, tostring(_w_err or _c_err)))
+    return false
+  end
 
   return true
 end

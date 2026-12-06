@@ -1,7 +1,7 @@
 -- src/ui/special_training/juggle_training.lua
 
 function special_training_juggle_draw()
-  if is_in_match and not training_settings.recording_mission_mode and special_training_mode[training_settings.special_training_current_mode] == "Juggle" then
+  if is_in_match and not training_settings.recording_mission_mode and training_settings.display_juggle then
     local _target = dummy
     local _airborne = (_target.pos_y ~= 0)
 

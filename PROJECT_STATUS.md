@@ -6,22 +6,21 @@ meant for quick machine- or human-readable status checks without needing to dig 
 history.
 
 ## Last verified
-2026-11-14
+2026-12-06
 
 ## Version / branch
-v0.36, branch `master`
+v0.37, branch `master`
 
 ## verified_code_commit
-`1e54da2` — the code state the "Completed since last update" and "Verification" sections
+`RELEASE_SHA_PENDING` — the code state the "Completed since last update" and "Verification" sections
 below actually describe. Updating this file is itself a commit after this one, so don't treat
 this file's own latest commit as equal to `verified_code_commit`; run `git log -1 --
 PROJECT_STATUS.md` for that (`status_source_commit`).
 
 ## Verification boundary
-Everything below describes the published releases up to v0.36 (tag `v0.36`, commit `27d9a03`;
-`1e54da2` is an ancestor of that tag). Later commits on `master`, other branches and open pull
-requests are not covered by this file: they have not been released and no verification claim is
-made for them. This file's "Last verified" date was not advanced when it was trimmed.
+Everything below describes the published releases up to v0.37. Later commits on `master`, other
+branches and open pull requests are not covered by this file: they have not been released and no
+verification claim is made for them.
 
 ## Completed since last update
 - v0.32: Fixed three Frame Table bugs found during a single bug hunt — the first captured cell
@@ -56,6 +55,15 @@ made for them. This file's "Last verified" date was not advanced when it was tri
   inaccuracies). Also fixed two small pre-existing documentation gaps found along the way:
   Denjin Hadoken was missing from README's Main Features, and the Follow Character docs wrongly
   listed 720 mode as grayed out
+- v0.37: Dummy defense (Block, Parry, Red Parry) now runs on the experimental Effie engine, a port
+  of the defense core from effie3rd's training script (Issue #60), and the older per-super-art
+  tables and the Combo Only, Frame Trap, Stand Only and Crouch Only options are no longer used.
+  Match Recording replaces the Missions tab, with a renamed save folder and file names, and
+  Pattern Replay and Bookmark Scan left the menu. Special Training is one independent Yes/No per
+  feature with a Follow Character setting per gauge, the Air Down K trainer covers Yun and Yang,
+  and the Air Down K, Tech Throw and 720 readouts have fixed positions. Also a Shun Goku Satsu
+  combo-count fix in Damage Info, a failed-write report when saving files, and the missing
+  on-screen message function that v0.35 and v0.36 called every frame
 
 ## Verification
 v0.32's three Frame Table fixes and the jump-removal decision were all verified in-game by the
@@ -81,6 +89,14 @@ their respective PR history for that record, not repeated here.
   no longer start the tracker. One known, documented-not-fixed limitation shipped as-is: mashing
   the input button while an attempt is still unconfirmed could misattribute the outcome to the
   wrong press (not yet confirmed to actually happen in-game).
+- v0.37: the maintainer ran the Special Training layout and Follow Character changes in game and
+  reported them finished on 2026-12-06 (the Parry, Charge, Hyakuretsu Kyaku, Denjin Hadoken,
+  Tech Throw, 720 Input and Air Down K gauges were each captured in game for the README). This
+  file does not record a per-case result for them. Offline, every shipped Lua file passes a
+  LuaJIT syntax check, the conversion of all nine v0.36 Special Training Mode values was
+  checked, and the Special Training menu was built with stub widgets. Not recorded here as
+  verified: Yang (it reuses Yun's measured data), Match Recording after the rename, and the
+  Effie defense engine beyond the record in Issue #60.
 
 ## Architecture: the prediction engine
 
@@ -90,6 +106,11 @@ collision per simulated frame against real `frame_data`) and **FALLBACK**
 (`predict_hits_simulation()` in `src/prediction.lua` → `src/data/prediction.lua`, a
 physics-based simulation ported from the effie3rd reference mod, used when PRIMARY can't
 resolve a hit). Issues #8, #26, and #28 were all fixed through this pipeline.
+
+**Since v0.37 this pipeline no longer runs the dummy's defense.** The Effie engine does
+(`docs/effie_port_notes.md`). The code described here is still in the repository but is not
+called for blocking, parrying or Red Parry, so the paragraphs below describe how it worked up to
+v0.36.
 
 **Known hard limit, confirmed not a prediction-quality gap**: a 0/1-frame-startup Super Art's
 activation hit can't be parried via real input timing at all, because the game doesn't sample
@@ -112,12 +133,16 @@ This file no longer copies the open-issue list, which goes stale. Current state 
 Long-term goal and tracking issue: #41 (universal Parry/Red Parry coverage through the prediction
 engine; see the architecture section above for the known hard limit).
 
-Known limitations that shipped as-is, as of v0.36 (none verified again since):
+Known limitations that shipped as-is, as of v0.37 (the v0.36 ones were not verified again):
+- Effie defense engine: experimental. Combo Only, Frame Trap, Stand Only and Crouch Only are not
+  available. It needs about 68 MB of memory and a short loading window. Gouki's aerial Super Art
+  3 (animation `a8b8`) has no entry in the Effie frame data, so the engine has nothing to predict
+  from (checked in the data file on 2026-12-06, the in-game behaviour was not re-tested).
+- Matches saved by earlier versions under `saved/recording_missions/` are not picked up by Match
+  Recording, see the v0.37 changelog.
 - The projectile-listening half of the `blocked_hit_count` reset is not a fully reliable
   new-attack boundary for multi-hit projectiles (Issue #15).
 - Dummy Blocking: Makoto SA3 (power-up mode) is not verified.
 - SA Blocking systemic fix: Ryu SA2 and Elena SA2 are not yet migrated to the offset-table
   approach, and roughly 9 more characters are not yet covered.
-- Follow Character for Tech Throw is implemented but commented out, pending a per-character
-  push-box-height calculation.
 - The Air Down K trainer's mash-misattribution case is documented and not fixed (see v0.36 above).
