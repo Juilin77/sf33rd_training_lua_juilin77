@@ -357,7 +357,11 @@ function host.update_before(input_table, dummy_id, previous_final_input)
 
    if S.fd.is_loaded and S.gamestate.is_in_match then
       local dummy = S.gamestate.player_objects[S.dummy_id]
-      S.prediction.update_before(previous_final_input, dummy)
+      -- Every boundary (match start, load state, character change) leaves the previous input nil, so on that first
+      -- frame prediction indexed nil when a character was blocking or in a parry animation (tools.lua:796). An
+      -- empty table means no key was held. S.inputs.previous_input stays nil on purpose, inputs.lua treats nil as
+      -- "no history".
+      S.prediction.update_before(previous_final_input or {}, dummy)
       S.dummy_control.update_blocking(input_table, dummy, S.blocking_options)
       host.check_clear_request()
    end
