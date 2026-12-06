@@ -9,16 +9,16 @@ history.
 2026-12-06
 
 ## Version / branch
-v0.37, branch `master`
+v0.38, branch `master`
 
 ## verified_code_commit
-`104f331` — the code state the "Completed since last update" and "Verification" sections
+`a275570` — the code state the "Completed since last update" and "Verification" sections
 below actually describe. Updating this file is itself a commit after this one, so don't treat
 this file's own latest commit as equal to `verified_code_commit`; run `git log -1 --
 PROJECT_STATUS.md` for that (`status_source_commit`).
 
 ## Verification boundary
-Everything below describes the published releases up to v0.37. Later commits on `master`, other
+Everything below describes the published releases up to v0.38. Later commits on `master`, other
 branches and open pull requests are not covered by this file: they have not been released and no
 verification claim is made for them.
 
@@ -64,6 +64,13 @@ verification claim is made for them.
   and the Air Down K, Tech Throw and 720 readouts have fixed positions. Also a Shun Goku Satsu
   combo-count fix in Damage Info, a failed-write report when saving files, and the missing
   on-screen message function that v0.35 and v0.36 called every frame
+- v0.38: Counter-Attack Move is ordered by input complexity (saved settings and profiles are
+  converted once), gains Crouching Back (down and back held for 3 seconds) and loses the Guard
+  Jump entry that did nothing. Counter-attack max random deviation now stays within its setting.
+  The Recording tab explains the Auto Crop and Counter-attack rows in the menu. The Defense Log
+  option added in v0.37 is removed. Effie no longer stops on the first frame after a load when a
+  character is blocking or in a parry animation. Match Recording is documented on the Recording
+  page, and the Dummy, Recording, Display and Special Training screenshots are new
 
 ## Verification
 v0.32's three Frame Table fixes and the jump-removal decision were all verified in-game by the
@@ -97,6 +104,15 @@ their respective PR history for that record, not repeated here.
   checked, and the Special Training menu was built with stub widgets. Not recorded here as
   verified: Yang (it reuses Yun's measured data), Match Recording after the rename, and the
   Effie defense engine beyond the record in Issue #60.
+- v0.38: the maintainer tested the build in game on 2026-12-06, first the Effie fix with a state
+  saved during an SA, then the whole batch, and said it was fine. No per-case result is recorded
+  here. Offline, every changed Lua file passes a LuaJIT syntax check, the old-to-new Counter-Attack
+  Move conversion was checked for every entry in both ROM modes and on the maintainer's own saved
+  files, the input sequences of the other gestures are identical before and after, the random
+  deviation was sampled 30000 times per setting, and the new Recording help was run against a stub
+  menu. Not verified: the parry_low case of the Effie fix (the offline fake player has no
+  animation data), that Effie pauses while Crouching Back is held (read from the code), the
+  position of the new menu help on screen, and the `sfiii4n` ROM.
 
 ## Architecture: the prediction engine
 
@@ -133,7 +149,7 @@ This file no longer copies the open-issue list, which goes stale. Current state 
 Long-term goal and tracking issue: #41 (universal Parry/Red Parry coverage through the prediction
 engine; see the architecture section above for the known hard limit).
 
-Known limitations that shipped as-is, as of v0.37 (the v0.36 ones were not verified again):
+Known limitations that shipped as-is, as of v0.38 (the ones from v0.37 and earlier were not verified again):
 - Effie defense engine: experimental. Combo Only, Frame Trap, Stand Only and Crouch Only are not
   available. It needs about 68 MB of memory and a short loading window. Gouki's aerial Super Art
   3 (animation `a8b8`) has no entry in the Effie frame data, so the engine has nothing to predict
@@ -146,3 +162,5 @@ Known limitations that shipped as-is, as of v0.37 (the v0.36 ones were not verif
 - SA Blocking systemic fix: Ryu SA2 and Elena SA2 are not yet migrated to the offset-table
   approach, and roughly 9 more characters are not yet covered.
 - The Air Down K trainer's mash-misattribution case is documented and not fixed (see v0.36 above).
+- Crouching Back: while it is held the dummy only holds down and back for 3 seconds, Effie does not
+  parry or block during that time. Read from the code, not checked per case in game.

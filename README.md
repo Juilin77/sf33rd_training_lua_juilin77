@@ -93,6 +93,15 @@ A: Check video settings, you must use "Basic" blitter option with no scanlines i
 A: Install prerequires from [here](https://github.com/TASVideos/BizHawk-Prereqs/releases/latest/)
 
 ## Changelog
+### v0.38 (12/06/2026)
+- [Fix] Effie no longer stops with "attempt to index local 'input'" on the first frame after a savestate load when a character is blocking or in a parry animation (contribution of @Juilin77)
+- [Feature] Counter-Attack Move: add Crouching Back, the dummy holds down and back for 3 seconds or until it is hit or blocks again, it does not parry or block by itself while it is held (contribution of @Juilin77)
+- [Improvement] Counter-Attack Move is now ordered by input complexity with Kongou Kokuretsu Zan last, saved settings and profiles are converted once on load (contribution of @Juilin77)
+- [Improvement] Remove the Guard Jump entry of Counter-Attack Move, it did nothing, a saved Guard Jump becomes None, the Guard Jump replays described on the Recording page are unchanged (contribution of @Juilin77)
+- [Fix] Counter-attack max random deviation: 0 now means no random shift and the shift never goes beyond the setting, it used to be one frame wider and 0 could still start one frame early (contribution of @Juilin77)
+- [Improvement] Recording tab: the menu explains Auto Crop First Frames, Auto Crop Last Frames, Counter-attack delay and Counter-attack max random deviation while the row is selected, with matching text in docs/recording.md (contribution of @Juilin77)
+- [Improvement] Remove the Defense Log option that v0.37 added to the Dummy tab (contribution of @Juilin77)
+- [Improvement] Docs: Match Recording is explained on the Recording page instead of its own page, new Dummy, Recording, Display and Special Training screenshots (contribution of @Juilin77)
 ### v0.37 (12/06/2026)
 - [Feature] Add the Effie defense engine (experimental, always on): Blocking, Parry and Red Parry now run on a port of the defense core from effie3rd's training script, see [docs/effie_port_notes.md](docs/effie_port_notes.md). Combo Only and Frame Trap Blocking Modes and Stand Only and Crouch Only Guard Types are not available with it, and a saved value of those is reset when the settings load. The engine needs about 68 MB of memory and loads the frame data of the two match characters when a match starts or a character changes (contribution of @Juilin77)
 - [Feature] Add a Defense Log option to the Dummy tab (Off, Log, Input Trace, Motion Trace) that writes diagnostic text files into `saved/` for bug reports, it does not change how the dummy defends (contribution of @Juilin77)

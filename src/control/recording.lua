@@ -182,6 +182,9 @@ function make_input_sequence(_stick, _button)
   elseif  _stick == "forward" then _sequence = { { "forward" } }
   elseif  _stick == "back"    then _sequence = { { "back" } }
   elseif  _stick == "down"    then _sequence = { { "down" } }
+  elseif  _stick == "crouch back" then
+    -- held for 3 seconds (180 frames at 60 fps). A hit or a block clears the pending sequence, so it ends there too.
+    for _i = 1, 180 do _sequence[_i] = { "down", "back" } end
   elseif  _stick == "jump"    then _sequence = { { "up" } }
   elseif  _stick == "super jump" then _sequence = { { "down" }, { "up" } }
   elseif  _stick == "forward jump" then
@@ -196,89 +199,6 @@ function make_input_sequence(_stick, _button)
   elseif  _stick == "back super jump" then
     _sequence = { { "down" }, { "back", "up" }, { "back", "up" } }
     _offset = 2
-  elseif  _stick == "guard jump" then
-    _sequence = {
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "up" }, { "up" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" }
-    }
-    _offset = 13
-  elseif  _stick == "guard forward jump" then
-    _sequence = {
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "forward", "up" },
-      { "forward", "up" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" }
-    }
-    _offset = 13
-  elseif  _stick == "guard back jump" then
-    _sequence = {
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "back", "up" },
-      { "back", "up" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" },
-      { "down", "back" }
-    }
-    _offset = 13
   elseif  _stick == "QCF"     then _sequence = { { "down" }, {"down", "forward"}, {"forward"} }
   elseif  _stick == "QCB"     then _sequence = { { "down" }, {"down", "back"}, {"back"} }
   elseif  _stick == "HCF"     then _sequence = { { "back" }, {"down", "back"}, {"down"}, {"down", "forward"}, {"forward"} }

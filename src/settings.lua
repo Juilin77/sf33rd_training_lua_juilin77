@@ -51,6 +51,9 @@ function load_training_data()
     _training_settings.special_training_follow_character = nil
   end
 
+  -- the Counter-Attack Move list was reordered (Peter, 2026-12-06), convert the saved position once
+  migrate_counter_attack_order(_training_settings)
+
   for _key, _value in pairs(_training_settings) do
     training_settings[_key] = _value
   end

@@ -88,6 +88,8 @@ function create_main_menu()
   p2_meter_gauge_item.indent = true
   meter_refill_delay_item.indent = true
 
+  auto_crop_start_item = checkbox_menu_item("Auto Crop First Frames", training_settings, "auto_crop_recording_start")
+  auto_crop_end_item = checkbox_menu_item("Auto Crop Last Frames", training_settings, "auto_crop_recording_end")
   slot_weight_item = integer_menu_item("Weight", nil, "weight", 0, 100, false, 1)
   counter_attack_delay_item = integer_menu_item("Counter-attack delay", nil, "delay", -40, 40, false, 0)
   counter_attack_random_deviation_item = integer_menu_item("Counter-attack max random deviation", nil, "random_deviation", -600, 600, false, 0, 1)
@@ -252,14 +254,6 @@ function create_main_menu()
   end
   mid_distance_height_item.indent = true
 
-  -- Defense Log: the setting is 0 off, 1 log, 2 input trace, 3 motion trace. The list widget is 1 based, so a small proxy maps it.
-  local defense_log_names = { "Off", "Log", "Input Trace", "Motion Trace" }
-  local defense_log_proxy = setmetatable({}, {
-    __index = function() return (training_settings.effie_decision_log_mode or 0) + 1 end,
-    __newindex = function(_, _, _v) training_settings.effie_decision_log_mode = _v - 1 end,
-  })
-  defense_log_item = list_menu_item("Defense Log", defense_log_proxy, "index", defense_log_names)
-
   -- ── main menu construction ─────────────────────────────────────
   -- Recording "Slot": the frame count is drawn by the item itself, so it follows the row when the tab scrolls
   recording_slot_item = list_menu_item("Slot", training_settings, "current_recording_slot", recording_slots_names)
@@ -363,7 +357,6 @@ function create_main_menu()
           frame_trap_hit_count_item,
           frame_trap_after_mode_item,
           hits_before_red_parry_item,
-          defense_log_item,
           checkbox_menu_item("Tech Throws", training_settings, "tech_throws_on"),
           list_menu_item("Counter-Attack Move", training_settings, "counter_attack_stick", stick_gesture_display),
           list_menu_item("Counter-Attack Action", training_settings, "counter_attack_button", button_gesture_display),
@@ -373,8 +366,8 @@ function create_main_menu()
       {
         name = "Recording",
         entries = {
-          checkbox_menu_item("Auto Crop First Frames", training_settings, "auto_crop_recording_start"),
-          checkbox_menu_item("Auto Crop Last Frames", training_settings, "auto_crop_recording_end"),
+          auto_crop_start_item,
+          auto_crop_end_item,
           list_menu_item("Replay Mode", training_settings, "replay_mode", slot_replay_mode),
           recording_slot_item,
           slot_weight_item,
@@ -601,6 +594,50 @@ function create_main_menu()
         gui.text(_dx, _dy + 20, "1->121  2->101  3->81  4->61", text_disabled_color, text_default_border_color)
         gui.text(_dx, _dy + 30, "5->41   6->21   7->11  8->5", text_disabled_color, text_default_border_color)
         gui.text(_dx, _dy + 40, "9->2    10+->1", text_disabled_color, text_default_border_color)
+      end
+
+      -- Recording tab: explanations of the crop and counter-attack timing rows, drawn like the Special Training
+      -- ones above (same corner, same colours, only while the cursor is on the row). Lines stay short, the free
+      -- space to the right of the row labels is narrow.
+      local _rec_entry = not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 2
+        and _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index] or nil
+      local _rec_help = nil
+      if _rec_entry == auto_crop_start_item then
+        _rec_help = {
+          "Removes the empty frames at the",
+          "start when you stop recording,",
+          "so the replay starts with your",
+          "first input.",
+        }
+      elseif _rec_entry == auto_crop_end_item then
+        _rec_help = {
+          "Removes the frames after your",
+          "character went back to idle for",
+          "the last time. Nothing is removed",
+          "if you pressed something after",
+          "that point.",
+        }
+      elseif _rec_entry == counter_attack_delay_item then
+        _rec_help = {
+          "Moves the start of the replay in",
+          "frames (60 = 1 second). Only for",
+          "Counter-Attack Action: Recording.",
+          "Negative: earlier. Positive: later.",
+          "Each slot keeps its own value.",
+        }
+      elseif _rec_entry == counter_attack_random_deviation_item then
+        _rec_help = {
+          "Random shift added to the delay",
+          "each time. Positive: 0 to N later.",
+          "Negative: 0 to N earlier.",
+          "0: no random shift.",
+          "Each slot keeps its own value.",
+        }
+      end
+      if _rec_help then
+        for _i, _line in ipairs(_rec_help) do
+          gui.text(_menu.left + 160, _menu.top + 23 + (_i - 1) * 10, _line, text_disabled_color, text_default_border_color)
+        end
       end
 
       -- Dummy tab: Blocking Mode explanation in the right-side blank space,

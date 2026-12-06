@@ -25,10 +25,11 @@ function update_counter_attack(_input, _attacker, _defender, _stick, _button)
 
       local _delay = recording_slots[_defender.counter.recording_slot].delay or 0
       local _random_deviation = recording_slots[_defender.counter.recording_slot].random_deviation or 0
-      if _random_deviation <= 0 then
-        _random_deviation = math.ceil(math.random(_random_deviation - 1, 0))
-      else
-        _random_deviation = math.floor(math.random(0, _random_deviation + 1))
+      -- the shift is a whole number of frames between 0 and the setting, 0 means no shift at all
+      if _random_deviation < 0 then
+        _random_deviation = math.random(_random_deviation, 0)
+      elseif _random_deviation > 0 then
+        _random_deviation = math.random(0, _random_deviation)
       end
       if _debug then
         print(string.format("frame offset: %d", _delay + _random_deviation))
