@@ -53,7 +53,6 @@ The right version of Fightcade can be downloaded [here](https://www.fightcade.co
 - [How to Use](docs/how_to_use.md)
 - [Dummy](docs/dummy.md)
 - [Recording](docs/recording.md)
-- [Matches](docs/matches.md)
 - [Display](docs/display.md)
 - [Rules](docs/rules.md)
 - [Special Training](docs/special_training.md)
