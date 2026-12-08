@@ -280,10 +280,23 @@ function restore_recordings()
   end
 end
 
+-- The meter target is kept in game units, together with the bar size it was set on. When the character or
+-- super art changes the bar size, the target is rescaled so a full bar stays full and half stays half.
+local function scale_meter_setting(_key, _max)
+  if _max <= 0 then return end
+  local _base_key = _key .. "_base_max"
+  local _base = training_settings[_base_key] or 0
+  if _base > 0 and _base ~= _max then
+    training_settings[_key] = math.floor(training_settings[_key] * _max / _base + 0.5)
+  end
+  training_settings[_base_key] = _max
+  training_settings[_key] = math.min(training_settings[_key], _max)
+end
+
 function clamp_gauge_settings()
   if is_in_match then
-    training_settings.p1_meter = math.min(training_settings.p1_meter, player_objects[1].max_meter_count * player_objects[1].max_meter_gauge)
-    training_settings.p2_meter = math.min(training_settings.p2_meter, player_objects[2].max_meter_count * player_objects[2].max_meter_gauge)
+    scale_meter_setting("p1_meter", player_objects[1].max_meter_count * player_objects[1].max_meter_gauge)
+    scale_meter_setting("p2_meter", player_objects[2].max_meter_count * player_objects[2].max_meter_gauge)
     p1_meter_gauge_item.gauge_max = player_objects[1].max_meter_gauge * player_objects[1].max_meter_count
     p1_meter_gauge_item.subdivision_count = player_objects[1].max_meter_count
     p2_meter_gauge_item.gauge_max = player_objects[2].max_meter_gauge * player_objects[2].max_meter_count

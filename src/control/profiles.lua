@@ -27,6 +27,8 @@ local rules_settings_keys = {
   "meter_mode",
   "p1_meter",
   "p2_meter",
+  "p1_meter_base_max",
+  "p2_meter_base_max",
   "meter_refill_delay",
   "infinite_sa_time",
   "fast_forward_intro",
@@ -60,6 +62,9 @@ function apply_profile_data(_data)
   end
 
   if _data.rules_settings then
+    -- profiles saved before the bar size was stored are applied as they are, without rescaling
+    training_settings.p1_meter_base_max = 0
+    training_settings.p2_meter_base_max = 0
     for _key, _value in pairs(_data.rules_settings) do
       training_settings[_key] = _value
     end
