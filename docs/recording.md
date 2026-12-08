@@ -62,10 +62,10 @@ A recording captures a full match (both players, every frame) into a slot, saves
 
 #### 2. Replay a Match
 
-1. Set **Replay Match for Slot** to Yes (this gate unlocks the three options below).
+1. Set **Replay Match for Slot** to Yes.
 2. Set **Match Slot** to the one you recorded.
 3. Set **Play Side**: which side the dummy plays back (1P or 2P).
-4. Set **Replay Match** to Yes to begin playback; set it to No to end it.
+4. Close the menu to start playback. Set **Replay Match for Slot** back to No to end it.
 
 #### 3. Clear saved data
 
@@ -80,10 +80,9 @@ A recording captures a full match (both players, every frame) into a slot, saves
 |--------|-------------|
 | Match Recording Mode | Enable Match record mode (Yes/No). While on, the Dummy, Rules, and Special Training tabs and the other Recording options are grayed out. |
 | Record Match in Slot | Choose which Match slot to record a full match into. Only active while Match Recording Mode is on. |
-| Replay Match for Slot | Gate for replaying a recorded Match. Enables "Match Slot", "Play Side", and "Replay Match" below. |
+| Replay Match for Slot | Replay the selected Match while Yes, starting when the menu closes. Always No when the script loads. |
 | Match Slot | Choose which recorded Match to replay. |
 | Play Side | Which side the dummy plays during Match replay: 1P or 2P. |
-| Replay Match | Start or stop replaying the selected Match (Yes: start, No: stop). |
 | Clear Match Slot | Select a Match slot and confirm with LP to erase it. A confirmation message appears for 5 frames. |
 | Clear All Match Slots | Erase every Match slot at once. |
 

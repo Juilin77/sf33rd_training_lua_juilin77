@@ -471,7 +471,6 @@ training_settings = {
   current_clear_mission_slot = 1,
   current_analyze_raw_slot = 1,
   scan_pattern_analyzer_mode = 1, -- "SA/Throw"
-  replay_raw_mission_menu_on = false,
   current_replay_mission_slot = 1,
   replay_mode = 1,
   music_volume = 10,
@@ -871,6 +870,7 @@ end
 
 function on_start()
   load_training_data()
+  training_settings.mission_replay_on = false -- Replay Match for Slot always starts off
   effie_ctl.normalize_settings(true)
   effie_ctl.boundary()
   load_frame_data()
@@ -969,7 +969,7 @@ function before_frame()
 
   -- input
   local _input = joypad.get()
-  local _mission_swap = training_settings.mission_replay_on and training_settings.mission_play_side == 2
+  local _mission_swap = training_settings.mission_replay_on and mission_effective_play_side() == 2
   if is_in_match and not is_menu_open and (swap_characters or _mission_swap) then
     swap_inputs(_input)
   end
@@ -996,7 +996,7 @@ function before_frame()
   frame_table_update(player_objects[1], player_objects[2])
   frame_table_update_parry_history()
 
-  if replay_mission_item.is_disabled() then training_settings.mission_replay_on = false end
+  if training_settings.recording_mission_mode then training_settings.mission_replay_on = false end
   -- Pattern Replay has no menu entry any more, so nothing can switch it on
   training_settings.pattern_replay_on = false
 

@@ -282,14 +282,14 @@ function create_main_menu()
   end
   mission_record_slot_item.indent = true
 
-  replay_raw_mission_gate_item = checkbox_menu_item("Replay Match for Slot", training_settings, "replay_raw_mission_menu_on")
+  replay_raw_mission_gate_item = checkbox_menu_item("Replay Match for Slot", training_settings, "mission_replay_on")
   replay_raw_mission_gate_item.is_disabled = function()
     return training_settings.recording_mission_mode
   end
 
   replay_slot_item = list_menu_item("Match Slot", training_settings, "current_replay_mission_slot", mission_recording_slots_names)
   replay_slot_item.is_disabled = function()
-    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on
+    return training_settings.recording_mission_mode or not training_settings.mission_replay_on
   end
   replay_slot_item.indent = true
 
@@ -302,15 +302,9 @@ function create_main_menu()
 
   mission_play_side_item = list_menu_item("Play Side", training_settings, "mission_play_side", mission_play_side_names)
   mission_play_side_item.is_disabled = function()
-    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on or no_replay_slot_selected()
+    return training_settings.recording_mission_mode or not training_settings.mission_replay_on or no_replay_slot_selected() or mission_slot_has_fixed_side()
   end
   mission_play_side_item.indent = true
-
-  replay_mission_item = checkbox_menu_item("Replay Match", training_settings, "mission_replay_on")
-  replay_mission_item.is_disabled = function()
-    return training_settings.recording_mission_mode or not training_settings.replay_raw_mission_menu_on
-  end
-  replay_mission_item.indent = true
 
   mission_clear_slot_item = list_menu_item("Clear Match Slot", training_settings, "current_clear_mission_slot", mission_recording_slots_names)
   mission_clear_slot_item.last_frame_validated = 0
@@ -431,7 +425,6 @@ function create_main_menu()
           replay_raw_mission_gate_item,
           replay_slot_item,
           mission_play_side_item,
-          replay_mission_item,
           mission_clear_slot_item,
           mission_clear_all_item,
         }
@@ -684,7 +677,7 @@ function create_main_menu()
   -- Recording tab (they keep their own is_disabled rules) and Speed Up Game Intro.
   local _raw_mission_entries = {}
   for _, _e in ipairs({ recording_mission_mode_item, mission_record_slot_item, replay_raw_mission_gate_item,
-                        replay_slot_item, mission_play_side_item, replay_mission_item,
+                        replay_slot_item, mission_play_side_item,
                         mission_clear_slot_item, mission_clear_all_item, fast_forward_intro_item }) do
     _raw_mission_entries[_e] = true
   end
