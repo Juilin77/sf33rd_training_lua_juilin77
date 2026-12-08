@@ -27,6 +27,18 @@ local rules_settings_keys = {
   "meter_mode",
   "p1_meter",
   "p2_meter",
+  "p1_meter_applied",
+  "p1_meter_stocks",
+  "p1_meter_full",
+  "p2_meter_applied",
+  "p2_meter_stocks",
+  "p2_meter_full",
+  "p1_stun_reset_value_applied",
+  "p1_stun_reset_value_stocks",
+  "p1_stun_reset_value_full",
+  "p2_stun_reset_value_applied",
+  "p2_stun_reset_value_stocks",
+  "p2_stun_reset_value_full",
   "meter_refill_delay",
   "infinite_sa_time",
   "fast_forward_intro",
@@ -60,6 +72,10 @@ function apply_profile_data(_data)
   end
 
   if _data.rules_settings then
+    -- profiles saved without the remembered choice are applied as they are
+    for _, _key in ipairs({ "p1_meter", "p2_meter", "p1_stun_reset_value", "p2_stun_reset_value" }) do
+      training_settings[_key .. "_applied"] = -1
+    end
     for _key, _value in pairs(_data.rules_settings) do
       training_settings[_key] = _value
     end

@@ -280,16 +280,34 @@ function restore_recordings()
   end
 end
 
+-- A gauge target (meter or stun) is stored in game units, which depend on the character and super art.
+-- What was chosen is remembered separately, as full or as a number of stocks (stun has one stock), so that a
+-- different bar keeps the same stocks and a full bar stays full, and switching back restores the value.
+local function fit_gauge_setting(_key, _stock_size, _stock_count)
+  local _max = _stock_size * _stock_count
+  if _max <= 0 then return end
+  if training_settings[_key] ~= training_settings[_key .. "_applied"] then -- changed in the menu or loaded
+    training_settings[_key .. "_full"] = training_settings[_key] >= _max
+    training_settings[_key .. "_stocks"] = training_settings[_key] / _stock_size
+  elseif training_settings[_key .. "_full"] then
+    training_settings[_key] = _max
+  else
+    training_settings[_key] = math.floor(training_settings[_key .. "_stocks"] * _stock_size + 0.5)
+  end
+  training_settings[_key] = math.min(training_settings[_key], _max)
+  training_settings[_key .. "_applied"] = training_settings[_key]
+end
+
 function clamp_gauge_settings()
   if is_in_match then
-    training_settings.p1_meter = math.min(training_settings.p1_meter, player_objects[1].max_meter_count * player_objects[1].max_meter_gauge)
-    training_settings.p2_meter = math.min(training_settings.p2_meter, player_objects[2].max_meter_count * player_objects[2].max_meter_gauge)
+    fit_gauge_setting("p1_meter", player_objects[1].max_meter_gauge, player_objects[1].max_meter_count)
+    fit_gauge_setting("p2_meter", player_objects[2].max_meter_gauge, player_objects[2].max_meter_count)
     p1_meter_gauge_item.gauge_max = player_objects[1].max_meter_gauge * player_objects[1].max_meter_count
     p1_meter_gauge_item.subdivision_count = player_objects[1].max_meter_count
     p2_meter_gauge_item.gauge_max = player_objects[2].max_meter_gauge * player_objects[2].max_meter_count
     p2_meter_gauge_item.subdivision_count = player_objects[2].max_meter_count
-    training_settings.p1_stun_reset_value = math.min(training_settings.p1_stun_reset_value, player_objects[1].stun_max)
-    training_settings.p2_stun_reset_value = math.min(training_settings.p2_stun_reset_value, player_objects[2].stun_max)
+    fit_gauge_setting("p1_stun_reset_value", player_objects[1].stun_max, 1)
+    fit_gauge_setting("p2_stun_reset_value", player_objects[2].stun_max, 1)
     p1_stun_reset_value_gauge_item.gauge_max = player_objects[1].stun_max
     p2_stun_reset_value_gauge_item.gauge_max = player_objects[2].stun_max
   end

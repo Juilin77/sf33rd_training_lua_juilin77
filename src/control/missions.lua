@@ -71,6 +71,8 @@ function load_missions_from_files()
       mission_slots[_i].name = _meta.name or "none"
       mission_slots[_i].savestate_path = _meta.savestate_path
       mission_slots[_i].dummy_id = _meta.dummy_id or 2
+      mission_slots[_i].refill = _meta.refill
+      mission_slots[_i].fixed_p2 = _meta.fixed_p2
     end
   end
   refresh_mission_recording_slots_names()
@@ -115,7 +117,7 @@ function mission_replay_queue_inputs()
   local _slot_index = training_settings.current_replay_mission_slot - 1
   local _slot = mission_slots[_slot_index]
   if not _slot then return end
-  mission_dummy_id = 3 - training_settings.mission_play_side
+  mission_dummy_id = 3 - mission_effective_play_side()
   local _side = mission_dummy_id == 1 and "p1" or "p2"
   local _inputs = _slot.inputs[_side]
   if not _inputs or #_inputs == 0 then return end
@@ -125,8 +127,21 @@ end
 function mission_on_load_state()
   if mission_replay_pending then
     mission_replay_pending = false
+    local _slot = mission_slots[training_settings.current_replay_mission_slot - 1]
+    if _slot and _slot.refill then direct_play_reset_resources() end -- full life and meter, no stun
     mission_replay_queue_inputs()
   end
+end
+
+-- Slots made from a replay cut always play on P2 while the human is P1, so Play Side does not apply.
+function mission_slot_has_fixed_side()
+  local _slot = mission_slots[training_settings.current_replay_mission_slot - 1]
+  return _slot ~= nil and _slot.fixed_p2 == true
+end
+
+function mission_effective_play_side()
+  if mission_slot_has_fixed_side() then return 1 end
+  return training_settings.mission_play_side
 end
 
 function replay_current_mission()
@@ -134,7 +149,7 @@ function replay_current_mission()
   if _slot_index < 1 then return end
   local _slot = mission_slots[_slot_index]
   if _slot.name == "none" then return end
-  mission_dummy_id = 3 - training_settings.mission_play_side
+  mission_dummy_id = 3 - mission_effective_play_side()
   local _side = mission_dummy_id == 1 and "p1" or "p2"
   if not _slot.inputs[_side] or #_slot.inputs[_side] == 0 then
     local _paths = get_mission_slot_paths(_slot_index)
@@ -222,6 +237,8 @@ function hotkey5()
     mission_slots[_slot_index].inputs = mission_recording_inputs
     mission_slots[_slot_index].state = mission_recording_state
     mission_slots[_slot_index].savestate_path = mission_recording_savestate_path
+    mission_slots[_slot_index].refill = nil
+    mission_slots[_slot_index].fixed_p2 = nil
     save_mission_to_file(_slot_index)
     refresh_mission_recording_slots_names()
     for _i = 1, mission_slot_count do
@@ -248,7 +265,7 @@ function mission_hud_draw()
     if _dummy and _dummy.pending_input_sequence then
       local _seq = _dummy.pending_input_sequence
       local _text = string.format("Replay (%d/%d)", _seq.current_frame, #_seq.sequence)
-      gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFF44FF44, text_default_border_color)
+      gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0x44FF44FF, text_default_border_color)
     end
   elseif training_settings.mission_replay_on and not training_settings.recording_mission_mode then
     -- mission_replay_active is a transient flag (not saved to disk, not part
