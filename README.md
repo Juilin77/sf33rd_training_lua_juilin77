@@ -93,6 +93,12 @@ A: Check video settings, you must use "Basic" blitter option with no scanlines i
 A: Install prerequires from [here](https://github.com/TASVideos/BizHawk-Prereqs/releases/latest/)
 
 ## Changelog
+### v0.39 (12/09/2026)
+- [Feature] Match slots can refill life and meter after loading and always play back on 2P while you stay on 1P, for slots prepared outside the game (contribution of @Juilin77)
+- [Improvement] Recording tab: the Replay Match row is merged into Replay Match for Slot, which starts playback when the menu closes and is always off when the script loads (contribution of @Juilin77)
+- [Fix] P1 and P2 Meter keep the chosen number of stocks and a full bar stays full after changing character or Super Art (contribution of @Juilin77)
+- [Fix] Stun Reset Value keeps the same share of the stun bar after changing character (contribution of @Juilin77)
+- [Fix] The replay frame counter during Match replay was almost invisible (contribution of @Juilin77)
 ### v0.38 (12/06/2026)
 - [Fix] Effie no longer stops with "attempt to index local 'input'" on the first frame after a savestate load when a character is blocking or in a parry animation (contribution of @Juilin77)
 - [Feature] Counter-Attack Move: add Crouching Back, the dummy holds down and back for 3 seconds or until it is hit or blocks again, it does not parry or block by itself while it is held (contribution of @Juilin77)

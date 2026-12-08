@@ -6,10 +6,10 @@ meant for quick machine- or human-readable status checks without needing to dig 
 history.
 
 ## Last verified
-2026-12-06
+2026-12-09
 
 ## Version / branch
-v0.38, branch `master`
+v0.39, branch `master`
 
 ## verified_code_commit
 `a275570` — the code state the "Completed since last update" and "Verification" sections
@@ -18,7 +18,7 @@ this file's own latest commit as equal to `verified_code_commit`; run `git log -
 PROJECT_STATUS.md` for that (`status_source_commit`).
 
 ## Verification boundary
-Everything below describes the published releases up to v0.38. Later commits on `master`, other
+Everything below describes the published releases up to v0.39. Later commits on `master`, other
 branches and open pull requests are not covered by this file: they have not been released and no
 verification claim is made for them.
 
@@ -71,6 +71,10 @@ verification claim is made for them.
   option added in v0.37 is removed. Effie no longer stops on the first frame after a load when a
   character is blocking or in a parry animation. Match Recording is documented on the Recording
   page, and the Dummy, Recording, Display and Special Training screenshots are new
+- v0.39: Match slots can refill life and meter and play back on 2P only, the two replay rows of
+  the Recording tab are one toggle that starts off, the Meter target keeps its stocks and the Stun
+  Reset Value its share of the bar across characters and Super Arts, and the replay frame counter
+  is visible.
 
 ## Verification
 v0.32's three Frame Table fixes and the jump-removal decision were all verified in-game by the
@@ -113,6 +117,10 @@ their respective PR history for that record, not repeated here.
   menu. Not verified: the parry_low case of the Effie fix (the offline fake player has no
   animation data), that Effie pauses while Crouching Back is held (read from the code), the
   position of the new menu help on screen, and the `sfiii4n` ROM.
+- v0.39: the maintainer tested the replay slots, the single toggle, the meter and stun changes and
+  the refill in game on 2026-12-09 or the day before and reported them working. No per-case result
+  is recorded here. Offline, every changed Lua file passes a LuaJIT syntax check and the gauge
+  refit was run with made-up bar sizes. The diff was code reviewed before merge.
 
 ## Architecture: the prediction engine
 
