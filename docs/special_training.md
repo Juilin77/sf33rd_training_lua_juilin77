@@ -137,3 +137,5 @@ Detects Hugo's 720° rotation input using SF3's 11-frame window. Shows an input 
 ![Juggle](../screenshots/special_training_juggle.png)
 
 Displays the dummy's remaining **air hitstun** (juggle frames) as a gauge with tick marks. Each tick corresponds to a juggle decay threshold — once the gauge drops past a tick, the next hit may not connect. Use this to find the optimal timing and limit for air combos.
+
+Each air hit leaves a white mark on the gauge, and its value is listed under the live number, newest on top and the first hit at the bottom (for example `56F` above `81F`). The first value is where the gauge started, each later value is the time that was left when that hit landed. The marks stay after the juggle ends until the dummy is launched again, and are cleared on a savestate load or when leaving the match (character select), where the live gauge also goes back to 0. Up to six values are shown: past that the oldest follow-up hit is dropped and the first hit stays at the bottom. Grounded hits and throws do not add marks.
