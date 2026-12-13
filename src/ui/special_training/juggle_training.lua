@@ -1,5 +1,58 @@
 -- src/ui/special_training/juggle_training.lua
 
+-- Juggle hit marks: the gauge value at each air hit, kept until the next juggle starts.
+-- A hit is a juggle_count increase (the game writes it together with juggle_time).
+-- The first hit stores the value the gauge jumped to, later hits store the value left
+-- just before the hit.
+local juggle_hits = { values = {}, prev_jc = 0, prev_raw = 0xFF, prev_airborne = false, resync = true }
+local juggle_hits_max = 6
+
+-- juggle_time byte -> frames shown on the gauge, nil when expired (0xFF)
+local function juggle_value(_raw)
+  if _raw == 0xFF then return nil end
+  return math.floor((_raw + 1) / 2)
+end
+
+-- on_load_state(): clear and skip the first comparison after the load
+function juggle_log_on_load_state()
+  juggle_hits.values = {}
+  juggle_hits.resync = true
+end
+
+-- called once per frame from before_frame(), after player/dummy are assigned
+function juggle_log_update()
+  local _h = juggle_hits
+  if not is_in_match or not dummy then -- character select, menus between matches
+    _h.values = {}
+    _h.resync = true
+    -- the live gauge also starts empty in the next match
+    juggle_disp.jc = 0
+    juggle_disp.air_time = 0
+    juggle_disp.expired = false
+    juggle_disp.was_airborne = false
+    return
+  end
+
+  local _jc = dummy.juggle_count or 0
+  local _raw = dummy.juggle_time or 0xFF
+  local _airborne = (dummy.pos_y or 0) ~= 0
+
+  if not _h.resync and _jc > _h.prev_jc then
+    if _h.prev_jc == 0 or _h.prev_raw == 0xFF or not _h.prev_airborne then
+      _h.values = {} -- launched from the ground or a fresh gauge: a new juggle
+      table.insert(_h.values, juggle_value(_raw))
+    else
+      table.insert(_h.values, juggle_value(_h.prev_raw))
+    end
+    if #_h.values > juggle_hits_max then table.remove(_h.values, 1) end
+  end
+
+  _h.resync = false
+  _h.prev_jc = _jc
+  _h.prev_raw = _raw
+  _h.prev_airborne = _airborne
+end
+
 function special_training_juggle_draw()
   if is_in_match and not training_settings.recording_mission_mode and training_settings.display_juggle then
     local _target = dummy
@@ -38,6 +91,16 @@ function special_training_juggle_draw()
     end
     for _, _tx in ipairs({21, 41, 61, 81, 101}) do
       gui.text(_x + _tx - 4, _y + 10 + _gauge_h + 2, tostring(_tx), text_disabled_color, text_default_border_color)
+    end
+
+    -- hit marks: a line on the gauge and the values under the live number, newest on top
+    local _row_y = _y + 19
+    for _i = #juggle_hits.values, 1, -1 do
+      local _v = juggle_hits.values[_i]
+      local _mx = _x + math.min(_v, _gauge_w)
+      gui.line(_mx, _y + 8, _mx, _y + 10 + _gauge_h + 1, 0xFFFFFFFF)
+      gui.text(_x + _gauge_w + 4, _row_y, string.format("%dF", _v), text_default_color, text_default_border_color)
+      _row_y = _row_y + 9
     end
 
   end

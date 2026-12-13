@@ -848,6 +848,7 @@ function on_load_state()
   frame_advantage_reset()
   frame_table_reset()
   denjin_disp_reset()
+  juggle_log_on_load_state()
   jump_apex_reset_current_jump()
 
   gamestate_read()
@@ -995,6 +996,8 @@ function before_frame()
     player = player_objects[2]
     dummy = player_objects[1]
   end
+
+  juggle_log_update()
 
   update_ping_delay(_input, player)
 
