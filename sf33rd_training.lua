@@ -1,6 +1,6 @@
 require("src/startup")
 
--- v0.39
+-- v0.40
 
 print("-----------------------------")
 print("  sf33rd_training.lua - "..script_version.."")
