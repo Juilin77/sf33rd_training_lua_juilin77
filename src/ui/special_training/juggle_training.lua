@@ -4,7 +4,7 @@
 -- A hit is a juggle_count increase (the game writes it together with juggle_time).
 -- The first hit stores the value the gauge jumped to, later hits store the value left
 -- just before the hit.
-local juggle_hits = { values = {}, prev_jc = 0, prev_raw = 0xFF, prev_airborne = false, resync = true }
+local juggle_hits = { values = {}, prev_jc = 0, prev_raw = 0xFF, prev_airborne = false, dummy_id = nil, resync = true }
 local juggle_hits_max = 6
 
 -- juggle_time byte -> frames shown on the gauge, nil when expired (0xFF)
@@ -13,10 +13,18 @@ local function juggle_value(_raw)
   return math.floor((_raw + 1) / 2)
 end
 
+local function juggle_disp_clear()
+  juggle_disp.jc = 0
+  juggle_disp.air_time = 0
+  juggle_disp.expired = false
+  juggle_disp.was_airborne = false
+end
+
 -- on_load_state(): clear and skip the first comparison after the load
 function juggle_log_on_load_state()
   juggle_hits.values = {}
   juggle_hits.resync = true
+  juggle_disp_clear()
 end
 
 -- called once per frame from before_frame(), after player/dummy are assigned
@@ -25,12 +33,16 @@ function juggle_log_update()
   if not is_in_match or not dummy then -- character select, menus between matches
     _h.values = {}
     _h.resync = true
-    -- the live gauge also starts empty in the next match
-    juggle_disp.jc = 0
-    juggle_disp.air_time = 0
-    juggle_disp.expired = false
-    juggle_disp.was_airborne = false
+    juggle_disp_clear() -- the live gauge also starts empty in the next match
     return
+  end
+
+  -- the dummy changed sides (swap characters, Play Side): start over from the new dummy
+  if dummy.id ~= _h.dummy_id then
+    _h.dummy_id = dummy.id
+    _h.values = {}
+    _h.resync = true
+    juggle_disp_clear()
   end
 
   local _jc = dummy.juggle_count or 0
@@ -44,7 +56,7 @@ function juggle_log_update()
     else
       table.insert(_h.values, juggle_value(_h.prev_raw))
     end
-    if #_h.values > juggle_hits_max then table.remove(_h.values, 1) end
+    if #_h.values > juggle_hits_max then table.remove(_h.values, 2) end -- keep the first hit
   end
 
   _h.resync = false
