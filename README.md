@@ -93,6 +93,9 @@ A: Check video settings, you must use "Basic" blitter option with no scanlines i
 A: Install prerequires from [here](https://github.com/TASVideos/BizHawk-Prereqs/releases/latest/)
 
 ## Changelog
+### v0.40 (12/13/2026)
+- [Feature] Juggle: each air hit leaves a mark on the gauge and its value is listed under the live number, newest on top, kept until the dummy is launched again (contribution of @Juilin77)
+- [Fix] Juggle: the gauge goes back to 0 after character select instead of still showing the previous match (contribution of @Juilin77)
 ### v0.39 (12/09/2026)
 - [Feature] Match slots can refill life and meter after loading and always play back on 2P while you stay on 1P, for slots prepared outside the game (contribution of @Juilin77)
 - [Improvement] Recording tab: the Replay Match row is merged into Replay Match for Slot, which starts playback when the menu closes and is always off when the script loads (contribution of @Juilin77)

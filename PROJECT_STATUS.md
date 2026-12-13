@@ -6,19 +6,19 @@ meant for quick machine- or human-readable status checks without needing to dig 
 history.
 
 ## Last verified
-2026-12-09
+2026-12-13
 
 ## Version / branch
-v0.39, branch `master`
+v0.40, branch `master`
 
 ## verified_code_commit
-`b9bcc6b` — the code state the "Completed since last update" and "Verification" sections
+`4290903` — the code state the "Completed since last update" and "Verification" sections
 below actually describe. Updating this file is itself a commit after this one, so don't treat
 this file's own latest commit as equal to `verified_code_commit`; run `git log -1 --
 PROJECT_STATUS.md` for that (`status_source_commit`).
 
 ## Verification boundary
-Everything below describes the published releases up to v0.39. Later commits on `master`, other
+Everything below describes the published releases up to v0.40. Later commits on `master`, other
 branches and open pull requests are not covered by this file: they have not been released and no
 verification claim is made for them.
 
@@ -75,6 +75,10 @@ verification claim is made for them.
   the Recording tab are one toggle that starts off, the Meter target keeps its stocks and the Stun
   Reset Value its share of the bar across characters and Super Arts, and the replay frame counter
   is visible.
+- v0.40: the Juggle gauge marks each air hit and lists its value under the live number (newest on
+  top, the first hit kept at the bottom, up to six), the marks stay until the dummy is launched
+  again, and the gauge goes back to 0 at character select, on a savestate load and when the dummy
+  changes side.
 
 ## Verification
 v0.32's three Frame Table fixes and the jump-removal decision were all verified in-game by the
@@ -121,6 +125,12 @@ their respective PR history for that record, not repeated here.
   the refill in game on 2026-12-09 or the day before and reported them working. No per-case result
   is recorded here. Offline, every changed Lua file passes a LuaJIT syntax check and the gauge
   refit was run with made-up bar sizes. The diff was code reviewed before merge.
+- v0.40: the maintainer tested the hit marks, their order and the reset at character select in
+  game on 2026-12-13 and reported them working. No per-case result is recorded here. The reset on
+  a savestate load, on a side change and the six-value cap were checked offline only. Offline,
+  the changed Lua files pass a LuaJIT syntax check and three recorded RAM logs (25 juggle
+  segments) were replayed through the new update function. The diff was code reviewed before
+  merge (PR #70, approved after two revision rounds).
 
 ## Architecture: the prediction engine
 
