@@ -67,23 +67,27 @@ end
 
 function special_training_juggle_draw()
   if is_in_match and not training_settings.recording_mission_mode and training_settings.display_juggle then
-    local _target = dummy
-    local _airborne = (_target.pos_y ~= 0)
+    -- right after a savestate load dummy still holds pre-load values until the next
+    -- before_frame(), so the live gauge is only sampled once juggle_log_update() has run
+    if not juggle_hits.resync then
+      local _target = dummy
+      local _airborne = (_target.pos_y ~= 0)
 
-    if _airborne and not juggle_disp.was_airborne then
-      juggle_disp.jc = 0
-      juggle_disp.air_time = 0
-      juggle_disp.expired = false
+      if _airborne and not juggle_disp.was_airborne then
+        juggle_disp.jc = 0
+        juggle_disp.air_time = 0
+        juggle_disp.expired = false
+      end
+
+      if _airborne then
+        local _jt = _target.juggle_time
+        juggle_disp.jc = _target.juggle_count
+        juggle_disp.expired = (_jt == 0xFF)
+        juggle_disp.air_time = juggle_disp.expired and 0 or math.floor((_jt + 1) / 2)
+      end
+
+      juggle_disp.was_airborne = _airborne
     end
-
-    if _airborne then
-      local _jt = _target.juggle_time
-      juggle_disp.jc = _target.juggle_count
-      juggle_disp.expired = (_jt == 0xFF)
-      juggle_disp.air_time = juggle_disp.expired and 0 or math.floor((_jt + 1) / 2)
-    end
-
-    juggle_disp.was_airborne = _airborne
 
     local _x = screen_width - 138 - get_text_width("Juggle: ")
     local _y = 82
