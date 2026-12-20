@@ -137,12 +137,14 @@ their respective PR history for that record, not repeated here.
   the changed Lua files pass a LuaJIT syntax check and three recorded RAM logs (25 juggle
   segments) were replayed through the new update function. The diff was code reviewed before
   merge (PR #70, approved after two revision rounds).
-- v0.41: no in-game test result is recorded for the released code. Offline, the changed Lua files
-  pass a LuaJIT syntax check, and an independent Lua 5.1 run by the reviewer confirmed 626
-  unchanged English frames and 104 normalized Display screens, language persistence, the glyph
-  checks and 25 of 25 Effie checks. The diff was code reviewed before merge (PR #74,
-  approved). Not verified in game: the menu and Special Training screens in either language, and
-  the Effie knockdown case that used to stop the script.
+- v0.41: the maintainer supplied FBNeo screenshots showing the Display menu in Traditional
+  Chinese and the match HUD and Frame Table rendering. Which build revision the screenshots were
+  taken on is not recorded, so they are not an in-game verification of the exact released commit.
+  Offline, the changed Lua files pass a LuaJIT syntax check, and an independent Lua 5.1 run by
+  the reviewer confirmed 626 unchanged English frames and 104 normalized Display screens,
+  language persistence, the glyph checks and 25 of 25 Effie checks. The diff was code reviewed
+  before merge (PR #74, approved). Not verified in game: switching the language live, the Special
+  Training screens in either language, and the Effie knockdown case that used to stop the script.
 
 ## Architecture: the prediction engine
 
@@ -194,4 +196,6 @@ Known limitations that shipped as-is, as of v0.38 (the ones from v0.37 and earli
 - The Air Down K trainer's mash-misattribution case is documented and not fixed (see v0.36 above).
 - Crouching Back: while it is held the dummy only holds down and back for 3 seconds, Effie does not
   parry or block during that time. Read from the code, not checked per case in game.
-- Traditional Chinese display (added in v0.41): not tested in game yet, see Verification.
+- Traditional Chinese display (added in v0.41): seen in maintainer screenshots of an unrecorded
+  build revision only; live language switching and Special Training are not verified in game,
+  see Verification.
