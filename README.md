@@ -95,6 +95,9 @@ A: Check video settings, you must use "Basic" blitter option with no scanlines i
 A: Install prerequires from [here](https://github.com/TASVideos/BizHawk-Prereqs/releases/latest/)
 
 ## Changelog
+### v0.41 (12/21/2026)
+- [Feature] Switch between English and Traditional Chinese in Display → Language. The menu and training displays use BoutiqueBitmap7x7 for Chinese text. (contribution of @Juilin77)
+- [Fix] Effie defense no longer stops when wakeup frame data is missing. (contribution of @Juilin77)
 ### v0.40 (12/13/2026)
 - [Feature] Juggle: each air hit leaves a mark on the gauge and its value is listed under the live number, newest on top, kept until the dummy is launched again (contribution of @Juilin77)
 - [Fix] Juggle: the gauge goes back to 0 after character select instead of still showing the previous match (contribution of @Juilin77)

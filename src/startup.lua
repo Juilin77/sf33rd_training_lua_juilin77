@@ -1,7 +1,7 @@
 math.randomseed(os.time())
 
 game_name = "Street Fighter III 3rd Strike (Japan 990512)"
-script_version = "v0.40"
+script_version = "v0.41"
 fc_version = "v2.1.45"
 saved_path = "saved/"
 rom_name = emu.romname()
