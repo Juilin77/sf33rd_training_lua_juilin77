@@ -21,7 +21,7 @@ function blocking_mode_display()
     local _x = screen_width - 138 - get_text_width("Juggle: ") + 100
     local _remaining = math.max(20 - (dummy.idle_time or 0), 0)
 
-    gui.text(_x + 1, _y, "Fresh", text_default_color, text_default_border_color)
+    ui_text(_x + 1, _y, tr("Fresh"), text_default_color, text_default_border_color)
     gui.box(_x, _y + 10, _x + _seg_w, _y + 10 + _seg_h, 0x00000000, 0x000000FF)
     if _remaining > 0 then
       gui.box(_x, _y + 10, _x + _remaining, _y + 10 + _seg_h, 0xFF7939FF, 0x000000FF)
@@ -57,7 +57,7 @@ function blocking_mode_display()
   local _right_edge = screen_width - 138 - get_text_width("Juggle: ") + 100 + _seg_w
   local _x = _right_edge - _total_w
 
-  gui.text(_x + 1, _y, "Reset", text_default_color, text_default_border_color)
+  ui_text(_x + 1, _y, tr("Reset"), text_default_color, text_default_border_color)
   gui.box(_x, _y + 10, _x + _total_w, _y + 10 + _seg_h, 0x00000000, 0x000000FF)
 
   for _i = 1, _gap_count do

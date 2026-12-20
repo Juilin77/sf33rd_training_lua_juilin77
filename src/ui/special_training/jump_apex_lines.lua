@@ -160,7 +160,7 @@ local function jump_apex_draw_band(_player, _data)
   local _y_from = game_to_screen_space_y(_usable_from)
 
   draw_horizontal_line(4, screen_width - 4, _y_from, 0x00AAFFFF, 1)
-  gui.text(4, _y_from - 9, string.format("Usable From (%d)", _usable_from), 0x00AAFFFF, text_default_border_color)
+  ui_text(4, _y_from - 9, trf("Usable From (%d)", _usable_from), 0x00AAFFFF, text_default_border_color)
 
   local _cross_x, _cross_y = game_to_screen_space(_player.pos_x, _player.pos_y)
   draw_point(_cross_x, _cross_y, 0xFFFF00FF)
@@ -608,7 +608,7 @@ end
 -- track rather than ever waiting on live crossing detection.
 local function jump_apex_draw_gauge_body(_record, _tail_frame, _open_t, _close_t)
   local _x, _y = jump_apex_gauge_pos()
-  local _label = "Air Down K: "
+  local _label = tr("Air Down K: ")
   local _scale = 2
   local _track_height = 4
   local _track_color = 0xD6E7EFFF
@@ -617,7 +617,7 @@ local function jump_apex_draw_gauge_body(_record, _tail_frame, _open_t, _close_t
 
   local _track_width = math.max((_tail_frame - _record.takeoff_frame) * _scale, 1)
 
-  gui.text(_x + 1, _y, _label, text_default_color, text_default_border_color)
+  ui_text(_x + 1, _y, _label, text_default_color, text_default_border_color)
   gui.box(_x, _y + 8, _x + _track_width, _y + 8 + _track_height, _track_color, 0x00000000)
 
   -- window-open tick ("[")
@@ -661,8 +661,9 @@ local function jump_apex_draw_gauge_body(_record, _tail_frame, _open_t, _close_t
       elseif _record.outcome == "too_late_miss" then
         _timing_label = "Too Late "
       end
+      if _timing_label ~= "" then _timing_label = tr(_timing_label) end
       local _result_text = string.format("%s%s y=%d", _timing_label, _delta_text, _record.outcome_pos_y)
-      gui.text(_x + 1 + get_text_width(_label), _y, _result_text, _marker_color, text_default_border_color)
+      ui_text(_x + 1 + get_text_width(_label), _y, _result_text, _marker_color, text_default_border_color)
     end
   end
 end
@@ -694,7 +695,7 @@ local function jump_apex_draw_gauge(_data)
   -- showing the previous (possibly now-stale) result underneath it.
   if jump_apex_input_warning.active then
     local _x, _y = jump_apex_gauge_pos()
-    gui.text(_x + 1, _y, "Air Down K: " .. jump_apex_input_warning.text, 0xE70000FF, text_default_border_color)
+    ui_text(_x + 1, _y, tr("Air Down K: ") .. tr(jump_apex_input_warning.text), 0xE70000FF, text_default_border_color)
     return
   end
 
@@ -781,10 +782,10 @@ function special_training_jump_apex_draw()
       -- this codebase to mirror that for the vertical axis, so this uses a
       -- fixed half-glyph-height offset (4px) off screen_height's midpoint --
       -- close enough for a readable centered warning, not claimed pixel-exact.
-      local _message = "Air Down K is not available for this character."
+      local _message = tr("Air Down K is not available for this character.")
       local _x = screen_width / 2 - get_text_width(_message) / 2
       local _y = screen_height / 2 - 4
-      gui.text(_x, _y, _message, 0xFFFFFFFF, 0x00000080)
+      ui_text(_x, _y, _message, 0xFFFFFFFF, 0x00000080)
     end
   end
 

@@ -630,22 +630,22 @@ function recording_state_hud_draw(_dummy)
     end
 
     if current_recording_state == 2 then
-      local _text = string.format("%s: Wait for recording (%d)", recording_slots_names[training_settings.current_recording_slot], _current_recording_size)
-      gui.text(250, _y, _text, text_default_color, text_default_border_color)
+      local _text = trf("slot %d: Wait for recording (%d)", training_settings.current_recording_slot, _current_recording_size)
+      ui_text(250, _y, _text, text_default_color, text_default_border_color)
     elseif current_recording_state == 3 then
-      local _text = string.format("%s: Recording... (%d)", recording_slots_names[training_settings.current_recording_slot], _current_recording_size)
-      gui.text(274, _y, _text, text_default_color, text_default_border_color)
+      local _text = trf("slot %d: Recording... (%d)", training_settings.current_recording_slot, _current_recording_size)
+      ui_text(274, _y, _text, text_default_color, text_default_border_color)
     elseif current_recording_state == 4 and _dummy.pending_input_sequence and _dummy.pending_input_sequence.sequence then
       local _text = ""
       local _x = 0
       if training_settings.replay_mode == 1 or training_settings.replay_mode == 4 then
         _x = 308
-        _text = string.format("Playing (%d/%d)", _dummy.pending_input_sequence.current_frame, #_dummy.pending_input_sequence.sequence)
+        _text = trf("Playing (%d/%d)", _dummy.pending_input_sequence.current_frame, #_dummy.pending_input_sequence.sequence)
       else
         _x = 338
-        _text = "Playing..."
+        _text = tr("Playing...")
       end
-      gui.text(_x, _y, _text, text_default_color, text_default_border_color)
+      ui_text(_x, _y, _text, text_default_color, text_default_border_color)
     end
   end
 end

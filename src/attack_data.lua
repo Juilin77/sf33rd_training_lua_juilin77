@@ -68,12 +68,18 @@ function attack_data_update(_attacker, _defender)
 end
 
 function attack_data_display()
-  local _text_width1 = get_text_width("Damage: ")
-  local _text_width2 = get_text_width("Stun: ")
-  local _text_width3 = get_text_width("Combo: ")
-  local _text_width4 = get_text_width("Total Damage: ")
-  local _text_width5 = get_text_width("Total Stun: ")
-  local _text_width6 = get_text_width("Max Combo: ")
+  local _label1 = tr("Damage: ")
+  local _label2 = tr("Stun: ")
+  local _label3 = tr("Combo: ")
+  local _label4 = tr("Total Damage: ")
+  local _label5 = tr("Total Stun: ")
+  local _label6 = tr("Max Combo: ")
+  local _text_width1 = get_text_width(_label1)
+  local _text_width2 = get_text_width(_label2)
+  local _text_width3 = get_text_width(_label3)
+  local _text_width4 = get_text_width(_label4)
+  local _text_width5 = get_text_width(_label5)
+  local _text_width6 = get_text_width(_label6)
 
   local _x1 = 0
   local _x2 = 0
@@ -105,22 +111,22 @@ function attack_data_display()
     _x6 = _base2 - _text_width6
   end
 
-  gui.text(_x1, _y, string.format("Damage: "))
+  ui_text(_x1, _y, _label1)
   gui.text(_x1 + _text_width1, _y, string.format("%d", attack_data.damage))
 
-  gui.text(_x2, _y + 10, string.format("Stun: "))
+  ui_text(_x2, _y + 10, _label2)
   gui.text(_x2 + _text_width2, _y + 10, string.format("%d", attack_data.stun))
 
-  gui.text(_x3, _y + 20, string.format("Combo: "))
+  ui_text(_x3, _y + 20, _label3)
   gui.text(_x3 + _text_width3, _y + 20, string.format("%d", attack_data.combo))
 
-  gui.text(_x4, _y, string.format("Total Damage: "))
+  ui_text(_x4, _y, _label4)
   gui.text(_x4 + _text_width4, _y, string.format("%d", attack_data.total_damage))
 
-  gui.text(_x5, _y + 10, string.format("Total Stun: "))
+  ui_text(_x5, _y + 10, _label5)
   gui.text(_x5 + _text_width5, _y + 10, string.format("%d", attack_data.total_stun))
 
-  gui.text(_x6, _y + 20, string.format("Max Combo: "))
+  ui_text(_x6, _y + 20, _label6)
   gui.text(_x6 + _text_width6, _y + 20, string.format("%d", attack_data.max_combo))
 end
 

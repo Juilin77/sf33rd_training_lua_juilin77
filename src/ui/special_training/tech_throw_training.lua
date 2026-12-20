@@ -123,10 +123,10 @@ function special_training_tech_throw_draw()
       else
         _word = "Too Late"
       end
-      gui.text(_x + 49, _y, _word, 0xE70000FF, text_default_border_color)
+      ui_text(_x + 49, _y, tr(_word), 0xE70000FF, text_default_border_color)
     elseif throw_tech_disp.success == true then
       local _word = _is_pre_press and "Pre-Press" or "Success"
-      gui.text(_x + 49, _y, _word, 0x10FB00FF, text_default_border_color)
+      ui_text(_x + 49, _y, tr(_word), 0x10FB00FF, text_default_border_color)
     end
   end
 end

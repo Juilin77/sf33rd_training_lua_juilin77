@@ -58,6 +58,11 @@ function load_training_data()
     training_settings[_key] = _value
   end
 
+  -- unknown or damaged language value: back to English
+  if training_settings.language ~= LANGUAGE_ENGLISH and training_settings.language ~= LANGUAGE_ZH_TW then
+    training_settings.language = LANGUAGE_ENGLISH
+  end
+
   restore_recordings()
 end
 

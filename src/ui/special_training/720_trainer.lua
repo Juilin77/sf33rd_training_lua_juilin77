@@ -22,7 +22,7 @@ function special_training_720_draw()
 
     -- character check
     if player.char_id ~= HUGO_CHAR_ID then
-      gui.text(_x, _y, "720 Trainer: Hugo Only", 0xFFFFFFFF, 0x00000080)
+      ui_text(_x, _y, tr("720 Trainer: Hugo Only"), 0xFFFFFFFF, 0x00000080)
     else
 
       -- read input
@@ -143,19 +143,19 @@ function special_training_720_draw()
       local _gap = 2
 
       -- title (Tech Throw style)
-      local _title = "720 Trainer: "
-      gui.text(_x, _y, _title, text_default_color, text_default_border_color)
+      local _title = tr("720 Trainer: ")
+      ui_text(_x, _y, _title, text_default_color, text_default_border_color)
       local _title_w = get_text_width(_title)
 
       -- result text inline to the right of title
       if rot720_disp.success_flash > 0 and rot720_disp.success_flash % 8 < 4 then
         gui.text(_x + _title_w, _y, "720!", 0x10FB00FF, text_default_border_color)
       elseif rot720_disp.fail_reason == "time" then
-        gui.text(_x + _title_w, _y, "Too Late", 0xE70000FF, text_default_border_color)
+        ui_text(_x + _title_w, _y, tr("Too Late"), 0xE70000FF, text_default_border_color)
       elseif rot720_disp.fail_reason == "wrong_button" then
-        gui.text(_x + _title_w, _y, "Wrong Button", 0xE70000FF, text_default_border_color)
+        ui_text(_x + _title_w, _y, tr("Wrong Button"), 0xE70000FF, text_default_border_color)
       elseif rot720_disp.fail_reason == "incomplete" then
-        gui.text(_x + _title_w, _y, "Incomplete", 0xE70000FF, text_default_border_color)
+        ui_text(_x + _title_w, _y, tr("Incomplete"), 0xE70000FF, text_default_border_color)
       end
 
       -- row 1: 7 cells showing direction icons (img_dir_small, 8px each)
@@ -195,7 +195,7 @@ function special_training_720_draw()
       end
       local _ratio = math.max(0, 1.0 - _elapsed / rot720_disp.window)
       draw_gauge(_x, _y2, _bar_w, 4, _ratio, 0xFF6B00FF, 0x333333FF, nil, true)
-      gui.text(_x + _bar_w + 4, _y2, string.format("%dF", math.max(0, rot720_disp.window - _elapsed)), text_default_color, text_default_border_color)
+      ui_text(_x + _bar_w + 4, _y2, trf("%dF", math.max(0, rot720_disp.window - _elapsed)), text_default_color, text_default_border_color)
 
     end -- char check
   end -- mode check

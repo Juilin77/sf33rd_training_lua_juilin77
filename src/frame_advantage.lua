@@ -130,6 +130,7 @@ function frame_advantage_display()
   local _y = 49
   function display_line(_text, _value, _color)
     _color = _color or text_default_color
+    _text = tr(_text)
     local _text_width = get_text_width(_text)
     local _x = 0
     if move_advantage.player_id == 1 then
@@ -138,7 +139,7 @@ function frame_advantage_display()
       _x = screen_width - 65 - _text_width
     end
 
-    gui.text(_x, _y, string.format(_text))
+    ui_text(_x, _y, _text)
     gui.text(_x + _text_width, _y, string.format("%d", _value), _color, text_default_border_color)
     _y = _y + 10
   end

@@ -88,11 +88,11 @@ end
 function display_draw_ping_delay()
   if training_settings.ping_delay == 1 then return end
 
-  local _t = "Ping " .. ping_delay_names[training_settings.ping_delay]
+  local _t = trf("Ping %s", tr(ping_delay_names[training_settings.ping_delay]))
   local _x = screen_width - 2 - get_text_width(_t)
   local _y = 2
 
-  gui.text(_x, _y, _t, 0xFFFB63FF)
+  ui_text(_x, _y, _t, 0xFFFB63FF)
 end
 
 

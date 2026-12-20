@@ -35,6 +35,14 @@ function refresh_mission_recording_slots_names()
 end
 refresh_mission_recording_slots_names()
 
+-- the same "slot N (content name / empty)" label, in the display language; 0 is "none".
+-- The content name is the recording's own name and is never translated.
+function mission_slot_display_label(_i)
+  if _i < 1 then return tr("none") end
+  local _content = mission_slots[_i].name == "none" and tr("empty") or mission_slots[_i].name
+  return trf("slot %d", _i) .. " (" .. _content .. ")"
+end
+
 function get_mission_slot_paths(_slot_index)
   return {
     meta   = string.format("%smatch_slot_%d.json",        saved_missions_path, _slot_index),
@@ -256,16 +264,16 @@ function mission_hud_draw()
   if mission_recording_active then
     local _frame_count = #mission_recording_inputs.p1
     local _slot_index = mission_recording_slot_index
-    local _text = string.format("Match REC [slot %d] (%d)", _slot_index, _frame_count)
-    gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFF4444FF, text_default_border_color)
+    local _text = trf("Match REC [slot %d] (%d)", _slot_index, _frame_count)
+    ui_text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFF4444FF, text_default_border_color)
   end
 
   if mission_replay_active then
     local _dummy = player_objects[mission_dummy_id]
     if _dummy and _dummy.pending_input_sequence then
       local _seq = _dummy.pending_input_sequence
-      local _text = string.format("Replay (%d/%d)", _seq.current_frame, #_seq.sequence)
-      gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0x44FF44FF, text_default_border_color)
+      local _text = trf("Replay (%d/%d)", _seq.current_frame, #_seq.sequence)
+      ui_text(screen_width - get_text_width(_text) - 2, 8, _text, 0x44FF44FF, text_default_border_color)
     end
   elseif training_settings.mission_replay_on and not training_settings.recording_mission_mode then
     -- mission_replay_active is a transient flag (not saved to disk, not part
@@ -274,8 +282,8 @@ function mission_hud_draw()
     -- closing it again; an external/native savestate load never touches it
     -- either way. Without this line the setting looks "on" in the menu but
     -- silently shows nothing here, which reads as broken rather than paused.
-    local _text = "Replay OFF (reopen menu to re-arm)"
-    gui.text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFFAA00FF, text_default_border_color)
+    local _text = tr("Replay OFF (reopen menu to re-arm)")
+    ui_text(screen_width - get_text_width(_text) - 2, 8, _text, 0xFFAA00FF, text_default_border_color)
   end
 end
 

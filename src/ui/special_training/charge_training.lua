@@ -33,7 +33,8 @@ function draw_charge_gauge_group(_x, _y, _charge_object)
   _reset_time_text = string.format("%d", _charge_object.reset_time)
 
 
-  gui.text(_x + 1, _y, _charge_object.name, text_default_color, text_default_border_color)
+  local _charge_number = string.match(_charge_object.name, "^Charge (%d+)$")
+  ui_text(_x + 1, _y, _charge_number and trf("Charge %d", tonumber(_charge_number)) or tr(_charge_object.name), text_default_color, text_default_border_color)
   gui.box(_reset_gauge_left + 1, _y + 11, _charge_gauge_left, _y + 11, 0x00000000, 0xFFFFFF77)
   gui.box(_reset_gauge_left, _y + 10, _reset_gauge_left, _y + 12, 0x00000000, 0xFFFFFF77)
   gui.box(_charge_gauge_right, _y + 11, _reset_gauge_right - 1, _y + 11, 0x00000000, 0xFFFFFF77)

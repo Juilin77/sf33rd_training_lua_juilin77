@@ -29,11 +29,12 @@ function gauge_menu_item(_name, _object, _property_name, _unit, _fill_color, _ga
       _prefix = "< "
       _suffix = " >"
     end
-    gui.text(_x, _y, _prefix..self.name.." : ", _c, text_default_border_color)
+    local _label = tr(self.name)
+    ui_text(_x, _y, _prefix.._label.." : ", _c, text_default_border_color)
 
     local _box_width = self.gauge_max / self.unit
     local _box_top = _y + 1
-    local _box_left = _x + get_text_width("< "..self.name.." : ") - 1
+    local _box_left = _x + get_text_width("< ".._label.." : ") - 1
     local _box_right = _box_left + _box_width
     local _box_bottom = _box_top + 4
     gui.box(_box_left, _box_top, _box_right, _box_bottom, text_default_color, text_default_border_color)
@@ -170,15 +171,24 @@ function textfield_menu_item(_name, _object, _property_name, _default_value, _ma
     end
 
     local _value = self.object[self.property_name]
+    -- the typed value is the user's own text: drawn as it is, never translated,
+    -- always with gui.text so the cursor below stays on its 4px grid
+    local _label = _prefix..tr(self.name).." : "
+    local _value_x = _x + get_text_width(_label)
 
     if self.is_in_edition then
       local _cycle = 100
       if ((frame_number % _cycle) / _cycle) < 0.5 then
-        gui.text(_x + (#self.name + 3 + #self.content - 1) * 4, _y + 2, "_", _c, text_default_border_color)
+        gui.text(_value_x + (#self.content - 1) * 4, _y + 2, "_", _c, text_default_border_color)
       end
     end
 
-    gui.text(_x, _y, _prefix..self.name.." : ".._value.._suffix, _c, text_default_border_color)
+    if _label == _prefix..self.name.." : " then
+      gui.text(_x, _y, _label.._value.._suffix, _c, text_default_border_color)
+    else
+      ui_text(_x, _y, _label, _c, text_default_border_color)
+      gui.text(_value_x, _y, _value.._suffix, _c, text_default_border_color)
+    end
   end
 
   function _o:left()
@@ -299,7 +309,7 @@ function checkbox_menu_item(_name, _object, _property_name, _default_value, _val
     else
       _value = self.value_labels[2]
     end
-    gui.text(_x, _y, _prefix..self.name.." : ".._value.._suffix, _c, text_default_border_color)
+    ui_text(_x, _y, _prefix..tr(self.name).." : "..tr(_value).._suffix, _c, text_default_border_color)
   end
 
   function _o:left()
@@ -339,7 +349,21 @@ function list_menu_item(_name, _object, _property_name, _list, _default_value)
       _prefix = "< "
       _suffix = " >"
     end
-    gui.text(_x, _y, _prefix..self.name.." : "..tostring(self.list[self.object[self.property_name]]).._suffix, _c, text_default_border_color)
+    ui_text(_x, _y, _prefix..tr(self.name).." : "..self:value_text().._suffix, _c, text_default_border_color)
+  end
+
+  -- text shown for the current value. raw_values: the list holds file or
+  -- profile names (or names that are already in their own language) and is
+  -- never translated; display_value: the item builds its own text
+  function _o:value_text()
+    if self.display_value ~= nil then
+      return self:display_value()
+    end
+    local _value = tostring(self.list[self.object[self.property_name]])
+    if self.raw_values then
+      return _value
+    end
+    return tr(_value, self.value_ctx)
   end
 
   function _o:left()
@@ -388,7 +412,7 @@ function integer_menu_item(_name, _object, _property_name, _min, _max, _loop, _d
       _prefix = "< "
       _suffix = " >"
     end
-    gui.text(_x, _y, _prefix..self.name.." : "..tostring(self.object[self.property_name]).._suffix, _c, text_default_border_color)
+    ui_text(_x, _y, _prefix..tr(self.name).." : "..tostring(self.object[self.property_name]).._suffix, _c, text_default_border_color)
   end
 
   function _o:left()
@@ -522,8 +546,9 @@ function button_menu_item(_name, _validate_function)
       end
     end
 
-    local _display_name = type(self.name) == "function" and self.name() or self.name
-    gui.text(_x, _y, _display_name, _c, text_default_border_color)
+    -- a name built by a function is shown as it is
+    local _display_name = type(self.name) == "function" and self.name() or tr(self.name)
+    ui_text(_x, _y, _display_name, _c, text_default_border_color)
   end
 
   function _o:validate()
@@ -732,7 +757,8 @@ function multitab_menu_draw(_menu)
   for i = 1, #_menu.content do
     local _offset = 0
     local _c = text_disabled_color
-    local _t = _menu.content[i].name
+    local _tab_label = tr(_menu.content[i].name)
+    local _t = _tab_label
     if _menu.is_main_menu_selected and i == _menu.main_menu_selected_index then
       _t = "< ".._t.." >"
       _c = text_selected_color
@@ -742,8 +768,8 @@ function multitab_menu_draw(_menu)
     else
       _offset = 8
     end
-    gui.text(_bar_x + _offset + _base_offset, _bar_y, _t, _c, text_default_border_color)
-    _base_offset = _base_offset + (#_menu.content[i].name + 5) * 4
+    ui_text(_bar_x + _offset + _base_offset, _bar_y, _t, _c, text_default_border_color)
+    _base_offset = _base_offset + get_text_width(_tab_label) + 20
   end
 
   local _menu_x = _menu.left + 10
@@ -792,7 +818,7 @@ function multitab_menu_draw(_menu)
 
   if not _menu.is_main_menu_selected then
     if _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index].legend then
-      gui.text(_menu_x, _menu.bottom - 12, _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index]:legend(), text_disabled_color, text_default_border_color)
+      ui_text(_menu_x, _menu.bottom - 12, tr(_menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index]:legend()), text_disabled_color, text_default_border_color)
     end
   end
 
@@ -925,7 +951,7 @@ function menu_draw(_menu)
 
   if _menu.draw_legend then
     if _menu.content[_menu.selected_index].legend then
-      gui.text(_menu_x, _menu.bottom - 12, _menu.content[_menu.selected_index]:legend(), text_disabled_color, text_default_border_color)
+      ui_text(_menu_x, _menu.bottom - 12, tr(_menu.content[_menu.selected_index]:legend()), text_disabled_color, text_default_border_color)
     end
   end
 end
