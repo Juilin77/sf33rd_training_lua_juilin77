@@ -30,6 +30,100 @@ local function need_init()
    if not S then error("effie_host: call host.init first", 2) end
 end
 
+-- Guarded copy of the reference get_wakeup_time (src/effie/ref/src/data/framedata.lua:546-586). The reference
+-- indexes frames[frame_to_check] without checking it, so a knocked down dummy whose animation frame lies past the
+-- end of its frame data (or a wakeup chain that runs off the end) raised "attempt to index field '?'" and stopped
+-- Effie; a missing frames table after a next_anim jump made it loop forever. Every input the reference finishes
+-- normally gives the same result here. Where the reference would raise or never return, this returns 0, the value
+-- the reference itself uses for missing frame data (no wakeup timing known, so the dummy is not treated as waking
+-- up). The reference file stays a byte copy; the host installs this before src.gamestate captures it.
+local MAX_WAKEUP_TIME = 100 -- reference max_wakeup_time
+local MAX_WAKEUP_STEPS = 10000 -- termination guard for next_anim cycles, far above any real chain
+local wakeup_warned = {}
+
+local function warn_wakeup(char_str, anim, frame, reason)
+   local key = tostring(char_str) .. "/" .. tostring(anim)
+   if wakeup_warned[key] then return end
+   wakeup_warned[key] = true
+   log("effie_host: get_wakeup_time fallback 0 for " .. key .. " frame " .. tostring(frame) .. ": " .. reason)
+end
+
+local function safe_get_wakeup_time(fd, char_str, anim, frame)
+   local frame_data = fd.frame_data
+   local cdata = type(frame_data) == "table" and frame_data[char_str] or nil
+   if not cdata or not cdata[anim] then
+      return 0
+   end
+   if type(cdata) ~= "table" or type(cdata[anim]) ~= "table" or type(frame) ~= "number" then
+      warn_wakeup(char_str, anim, frame, "unexpected data type")
+      return 0
+   end
+   local i = 1
+   local steps = 0
+   local wakeup_time = 0
+   local frame_to_check = frame + 1
+   local fdata = cdata[anim]
+   local frames = fdata.frames
+   local used_next_anim = false
+   while i <= MAX_WAKEUP_TIME do
+      steps = steps + 1
+      if steps > MAX_WAKEUP_STEPS then
+         warn_wakeup(char_str, anim, frame, "next_anim cycle")
+         return 0
+      end
+      if type(frames) ~= "table" then
+         warn_wakeup(char_str, anim, frame, "no frames table")
+         return 0
+      end
+      local cur = frames[frame_to_check]
+      if type(cur) ~= "table" then
+         warn_wakeup(char_str, anim, frame, "frame " .. tostring(frame_to_check) .. " missing")
+         return 0
+      end
+      used_next_anim = false
+      if cur.next_anim then
+         local na = cur.next_anim[1]
+         if type(na) ~= "table" then
+            warn_wakeup(char_str, anim, frame, "bad next_anim")
+            return 0
+         end
+         local a = na[1]
+         local f = na[2]
+         fdata = cdata[a]
+         if fdata then
+            if type(fdata) ~= "table" or type(f) ~= "number" then
+               warn_wakeup(char_str, anim, frame, "bad next_anim target")
+               return 0
+            end
+            frames = fdata.frames
+            frame_to_check = f + 1
+            used_next_anim = true
+         else
+            return wakeup_time
+         end
+      end
+
+      wakeup_time = wakeup_time + 1
+
+      if not used_next_anim then
+         i = i + 1
+         frame_to_check = frame_to_check + 1
+      end
+
+      if frames then
+         local nxt = frames[frame_to_check]
+         if type(nxt) ~= "table" then
+            warn_wakeup(char_str, anim, frame, "frame " .. tostring(frame_to_check) .. " missing")
+            return 0
+         end
+         if nxt.wakeup then
+            return wakeup_time
+         end
+      end
+   end
+   return wakeup_time
+end
+
 -- opts.root          repository root (default "" = current directory)
 -- opts.json          dkjson-compatible module (decode); default: the private reference dkjson
 -- opts.framedata_dir directory with @<char>_framedata.json (default <root>/data/sfiii3nr1/effie_framedata)
@@ -58,6 +152,11 @@ function host.init(opts)
    -- Load order follows the reference dependency order. Everything resolves through the private require.
    S.tools = req("src.tools")
    S.fd = req("src.data.framedata")
+   -- must run before src.gamestate, which copies fd.get_wakeup_time into a local when it loads (gamestate.lua:10)
+   local fd = S.fd
+   fd.get_wakeup_time = function(char_str, anim, frame)
+      return safe_get_wakeup_time(fd, char_str, anim, frame)
+   end
    S.gamestate = req("src.gamestate")
    S.inputs = req("src.control.inputs")
    S.prediction = req("src.data.prediction")
