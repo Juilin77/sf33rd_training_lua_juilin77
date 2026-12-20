@@ -25,7 +25,11 @@ function create_main_menu()
   load_file_index = 1
   load_recording_slot_popup = make_menu(71, 61, 312, 122, -- screen size 383,223
   {
-    list_menu_item("File", _G, "load_file_index", load_file_list),
+    (function()
+      local _item = list_menu_item("File", _G, "load_file_index", load_file_list)
+      _item.raw_values = true -- file names
+      return _item
+    end)(),
     button_menu_item("Load", load_recording_slot_from_file),
     button_menu_item("Cancel", function() menu_stack_pop(load_recording_slot_popup) end),
   })
@@ -47,7 +51,11 @@ function create_main_menu()
   load_profile_file_index = 1
   load_profile_popup = make_menu(71, 61, 312, 122, -- screen size 383,223
   {
-    list_menu_item("File", _G, "load_profile_file_index", load_profile_file_list),
+    (function()
+      local _item = list_menu_item("File", _G, "load_profile_file_index", load_profile_file_list)
+      _item.raw_values = true -- profile names
+      return _item
+    end)(),
     button_menu_item("Load", load_profile_from_file),
     button_menu_item("Clear", clear_profile_file),
     button_menu_item("Cancel", function() menu_stack_pop(load_profile_popup) end),
@@ -254,16 +262,28 @@ function create_main_menu()
   end
   mid_distance_height_item.indent = true
 
+  -- Display tab, first row. Each language name is shown in its own language,
+  -- never translated. Not part of profiles: loading a profile keeps the language.
+  language_item = list_menu_item("Language", training_settings, "language", language_names, LANGUAGE_ENGLISH)
+  language_item.raw_values = true
+
+  -- kept as variables so the Display tab legends below follow these rows, not row numbers
+  display_frame_table_item = checkbox_menu_item("Display Frame Table", training_settings, "display_frame_table")
+  display_hitboxes_item = checkbox_menu_item("Display Hitboxes", training_settings, "display_hitboxes")
+
   -- ── main menu construction ─────────────────────────────────────
   -- Recording "Slot": the frame count is drawn by the item itself, so it follows the row when the tab scrolls
   recording_slot_item = list_menu_item("Slot", training_settings, "current_recording_slot", recording_slots_names)
+  recording_slot_item.display_value = function(self)
+    return trf("slot %d", self.object[self.property_name])
+  end
   do
     local _orig_draw = recording_slot_item.draw
     recording_slot_item.draw = function(self, _x, _y, _selected)
       _orig_draw(self, _x, _y, _selected)
       if not training_settings.recording_mission_mode then
-        local _t = string.format("%d frames", #recording_slots[training_settings.current_recording_slot].inputs)
-        gui.text(_x + 73, _y, _t, text_disabled_color, text_default_border_color)
+        local _t = trf("%d frames", #recording_slots[training_settings.current_recording_slot].inputs)
+        ui_text(_x + 73, _y, _t, text_disabled_color, text_default_border_color)
       end
     end
   end
@@ -277,6 +297,9 @@ function create_main_menu()
   recording_mission_mode_item = checkbox_menu_item("Match Recording Mode", training_settings, "recording_mission_mode")
 
   mission_record_slot_item = list_menu_item("Record Match in Slot", training_settings, "current_mission_slot", mission_slot_names)
+  mission_record_slot_item.display_value = function(self)
+    return mission_slot_display_label(self.object[self.property_name])
+  end
   mission_record_slot_item.is_disabled = function()
     return not training_settings.recording_mission_mode
   end
@@ -288,6 +311,9 @@ function create_main_menu()
   end
 
   replay_slot_item = list_menu_item("Match Slot", training_settings, "current_replay_mission_slot", mission_recording_slots_names)
+  replay_slot_item.display_value = function(self)
+    return mission_slot_display_label(self.object[self.property_name] - 1)
+  end
   replay_slot_item.is_disabled = function()
     return training_settings.recording_mission_mode or not training_settings.mission_replay_on
   end
@@ -301,12 +327,16 @@ function create_main_menu()
   end
 
   mission_play_side_item = list_menu_item("Play Side", training_settings, "mission_play_side", mission_play_side_names)
+  mission_play_side_item.raw_values = true -- 1P / 2P
   mission_play_side_item.is_disabled = function()
     return training_settings.recording_mission_mode or not training_settings.mission_replay_on or no_replay_slot_selected() or mission_slot_has_fixed_side()
   end
   mission_play_side_item.indent = true
 
   mission_clear_slot_item = list_menu_item("Clear Match Slot", training_settings, "current_clear_mission_slot", mission_recording_slots_names)
+  mission_clear_slot_item.display_value = function(self)
+    return mission_slot_display_label(self.object[self.property_name] - 1)
+  end
   mission_clear_slot_item.last_frame_validated = 0
   mission_clear_slot_item.validate = function(self)
     if training_settings.current_clear_mission_slot ~= 1 then
@@ -322,7 +352,7 @@ function create_main_menu()
       if _selected and self.last_frame_validated > 0 then
         if frame_number < self.last_frame_validated then self.last_frame_validated = 0 end
         if frame_number - self.last_frame_validated < 5 then
-          gui.text(_x, _y, "< Clear Match Slot : "..mission_recording_slots_names[training_settings.current_clear_mission_slot].." >", 0xFFFF00FF, text_default_border_color)
+          ui_text(_x, _y, "< "..tr("Clear Match Slot").." : "..mission_slot_display_label(training_settings.current_clear_mission_slot - 1).." >", 0xFFFF00FF, text_default_border_color)
           return
         end
       end
@@ -344,7 +374,11 @@ function create_main_menu()
       {
         name = "Dummy",
         entries = {
-          list_menu_item("Pose", training_settings, "pose", pose),
+          (function()
+            local _item = list_menu_item("Pose", training_settings, "pose", pose)
+            _item.value_ctx = "pose"
+            return _item
+          end)(),
           list_menu_item("Blocking Style", training_settings, "blocking_style", blocking_style),
           blocking_mode_item,
           blocking_guard_type_item,
@@ -362,13 +396,22 @@ function create_main_menu()
         entries = {
           auto_crop_start_item,
           auto_crop_end_item,
-          list_menu_item("Replay Mode", training_settings, "replay_mode", slot_replay_mode),
+          (function()
+            local _item = list_menu_item("Replay Mode", training_settings, "replay_mode", slot_replay_mode)
+            _item.value_ctx = "replay"
+            return _item
+          end)(),
           recording_slot_item,
           slot_weight_item,
           counter_attack_delay_item,
           counter_attack_random_deviation_item,
           (function()
             local _item = list_menu_item("Clear Slot", training_settings, "current_clear_recording_slot", recording_slots_names_with_none)
+            _item.display_value = function(self)
+              local _index = self.object[self.property_name]
+              if _index == 1 then return tr("none") end
+              return trf("slot %d", _index - 1)
+            end
             _item.last_frame_validated = 0
             _item.validate = function(self)
               if training_settings.current_clear_recording_slot ~= 1 then
@@ -382,7 +425,7 @@ function create_main_menu()
               if _selected and self.last_frame_validated > 0 then
                 if frame_number < self.last_frame_validated then self.last_frame_validated = 0 end
                 if frame_number - self.last_frame_validated < 5 then
-                  gui.text(_x, _y, "< Clear Slot : deleted >", 0xFFFF00FF, text_default_border_color)
+                  ui_text(_x, _y, "< "..tr("Clear Slot").." : "..tr("deleted").." >", 0xFFFF00FF, text_default_border_color)
                   return
                 end
               end
@@ -432,20 +475,21 @@ function create_main_menu()
       {
         name = "Display",
         entries = {
+          language_item,
           checkbox_menu_item("Display Controllers", training_settings, "display_input"),
           checkbox_menu_item("Display Gauges Numbers", training_settings, "display_gauges"),
           checkbox_menu_item("Display P1 Input History", training_settings, "display_p1_input_history"),
           display_p2_input_history_item,
           checkbox_menu_item("Display Damage Info", training_settings, "display_attack_data"),
           checkbox_menu_item("Display Frame Advantage", training_settings, "display_frame_advantage"),
-          checkbox_menu_item("Display Frame Table", training_settings, "display_frame_table"),
+          display_frame_table_item,
           (function()
             local _item = checkbox_menu_item("Parry SA Only", training_settings, "frame_table_sa_only")
             _item.is_disabled = function() return not training_settings.display_frame_table end
             _item.indent = true
             return _item
           end)(),
-          checkbox_menu_item("Display Hitboxes", training_settings, "display_hitboxes"),
+          display_hitboxes_item,
           checkbox_menu_item("Display Distances", training_settings, "display_distances"),
           mid_distance_height_item,
           p1_distances_reference_point_item,
@@ -459,7 +503,11 @@ function create_main_menu()
           checkbox_menu_item("Infinite Time", training_settings, "infinite_time"),
           list_menu_item("Life Refill Mode", training_settings, "life_mode", life_mode),
           life_refill_delay_item,
-          list_menu_item("Stun Mode", training_settings, "stun_mode", stun_mode),
+          (function()
+            local _item = list_menu_item("Stun Mode", training_settings, "stun_mode", stun_mode)
+            _item.value_ctx = "stun"
+            return _item
+          end)(),
           p1_stun_reset_value_gauge_item,
           p2_stun_reset_value_gauge_item,
           stun_reset_delay_item,
@@ -535,15 +583,16 @@ function create_main_menu()
         local _success_c = 0x10FB00FF
 
         gui.text(_dx, _dy, "+N", _miss_c, _b)
-        gui.text(_dx + get_text_width("+N"), _dy, ": Pressed N frames late, need to be faster", _c, _b)
+        ui_text(_dx + get_text_width("+N"), _dy, tr(": Pressed N frames late, need to be faster"), _c, _b)
 
         gui.text(_dx, _dy + 10, "-N", _miss_c, _b)
-        gui.text(_dx + get_text_width("-N"), _dy + 10, ": Pressed N frames early, need to be slower", _c, _b)
+        ui_text(_dx + get_text_width("-N"), _dy + 10, tr(": Pressed N frames early, need to be slower"), _c, _b)
 
-        gui.text(_dx, _dy + 20, "Success ", _c, _b)
-        gui.text(_dx + get_text_width("Success "), _dy + 20, "-#", _success_c, _b)
-        gui.text(_dx + get_text_width("Success -#"), _dy + 20, ": frames into window", _c, _b)
-        gui.text(_dx, _dy + 30, "(closer to 0 is better)", _c, _b)
+        local _success = tr("Success ")
+        ui_text(_dx, _dy + 20, _success, _c, _b)
+        gui.text(_dx + get_text_width(_success), _dy + 20, "-#", _success_c, _b)
+        ui_text(_dx + get_text_width(_success) + get_text_width("-#"), _dy + 20, tr(": frames into window"), _c, _b)
+        ui_text(_dx, _dy + 30, tr("(closer to 0 is better)"), _c, _b)
       end
 
       -- Parry Rhythm - SA: split out from the Parry block above; it has its
@@ -558,32 +607,32 @@ function create_main_menu()
         local _miss_c = 0xE70000FF
         local _success_c = 0x10FB00FF
 
-        gui.text(_dx, _dy, "Goal: 17F between two forward taps", _c, _b)
+        ui_text(_dx, _dy, tr("Goal: 17F between two forward taps"), _c, _b)
 
         gui.text(_dx, _dy + 10, "+N", _miss_c, _b)
-        gui.text(_dx + get_text_width("+N"), _dy + 10, ": Gap N frames too long, be faster", _c, _b)
+        ui_text(_dx + get_text_width("+N"), _dy + 10, tr(": Gap N frames too long, be faster"), _c, _b)
 
         gui.text(_dx, _dy + 20, "-N", _miss_c, _b)
-        gui.text(_dx + get_text_width("-N"), _dy + 20, ": Gap N frames too short, be slower", _c, _b)
+        ui_text(_dx + get_text_width("-N"), _dy + 20, tr(": Gap N frames too short, be slower"), _c, _b)
 
         gui.text(_dx, _dy + 30, "0", _success_c, _b)
-        gui.text(_dx + get_text_width("0"), _dy + 30, ": Perfect", _c, _b)
+        ui_text(_dx + get_text_width("0"), _dy + 30, tr(": Perfect"), _c, _b)
       end
 
       -- Tech Throw and Juggle legends, moved back here from the Display tab
       if _st_current_entry == tech_throw_display_item and training_settings.display_tech_throw then
         local _dx = _menu.left + 160
         local _dy = _menu.top + 23
-        gui.text(_dx, _dy,      "Green bar: 5F tech window (press LP+LK)", text_disabled_color, text_default_border_color)
-        gui.text(_dx, _dy + 10, "Orange bar: fwd/down parry validity", text_disabled_color, text_default_border_color)
-        gui.text(_dx, _dy + 20, "Parry active = can't tech throw", text_disabled_color, text_default_border_color)
+        ui_text(_dx, _dy,      tr("Green bar: 5F tech window (press LP+LK)"), text_disabled_color, text_default_border_color)
+        ui_text(_dx, _dy + 10, tr("Orange bar: fwd/down parry validity"), text_disabled_color, text_default_border_color)
+        ui_text(_dx, _dy + 20, tr("Parry active = can't tech throw"), text_disabled_color, text_default_border_color)
       end
 
       if _st_current_entry == juggle_display_item and training_settings.display_juggle then
         local _dx = _menu.left + 160
         local _dy = _menu.top + 23
-        gui.text(_dx, _dy,      "Gauge: remaining air hitstun", text_disabled_color, text_default_border_color)
-        gui.text(_dx, _dy + 10, "Ticks: initial frames by juggle count", text_disabled_color, text_default_border_color)
+        ui_text(_dx, _dy,      tr("Gauge: remaining air hitstun"), text_disabled_color, text_default_border_color)
+        ui_text(_dx, _dy + 10, tr("Ticks: initial frames by juggle count"), text_disabled_color, text_default_border_color)
         gui.text(_dx, _dy + 20, "1->121  2->101  3->81  4->61", text_disabled_color, text_default_border_color)
         gui.text(_dx, _dy + 30, "5->41   6->21   7->11  8->5", text_disabled_color, text_default_border_color)
         gui.text(_dx, _dy + 40, "9->2    10+->1", text_disabled_color, text_default_border_color)
@@ -596,40 +645,40 @@ function create_main_menu()
         and _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index] or nil
       local _rec_help = nil
       if _rec_entry == auto_crop_start_item then
-        _rec_help = {
+        _rec_help = tr_lines("auto_crop_start", {
           "Removes the empty frames at the",
           "start when you stop recording,",
           "so the replay starts with your",
           "first input.",
-        }
+        })
       elseif _rec_entry == auto_crop_end_item then
-        _rec_help = {
+        _rec_help = tr_lines("auto_crop_end", {
           "Removes the frames after your",
           "character went back to idle for",
           "the last time. Nothing is removed",
           "if you pressed something after",
           "that point.",
-        }
+        })
       elseif _rec_entry == counter_attack_delay_item then
-        _rec_help = {
+        _rec_help = tr_lines("counter_attack_delay", {
           "Moves the start of the replay in",
           "frames (60 = 1 second). Only for",
           "Counter-Attack Action: Recording.",
           "Negative: earlier. Positive: later.",
           "Each slot keeps its own value.",
-        }
+        })
       elseif _rec_entry == counter_attack_random_deviation_item then
-        _rec_help = {
+        _rec_help = tr_lines("counter_attack_random_deviation", {
           "Random shift added to the delay",
           "each time. Positive: 0 to N later.",
           "Negative: 0 to N earlier.",
           "0: no random shift.",
           "Each slot keeps its own value.",
-        }
+        })
       end
       if _rec_help then
         for _i, _line in ipairs(_rec_help) do
-          gui.text(_menu.left + 160, _menu.top + 23 + (_i - 1) * 10, _line, text_disabled_color, text_default_border_color)
+          ui_text(_menu.left + 160, _menu.top + 23 + (_i - 1) * 10, _line, text_disabled_color, text_default_border_color)
         end
       end
 
@@ -643,9 +692,9 @@ function create_main_menu()
         local _dy = _menu.top + 23
         local _c = text_disabled_color
         local _b = text_default_border_color
-        gui.text(_dx, _dy,      "Always and Random only.", _c, _b)
-        gui.text(_dx, _dy + 10, "Combo Only and Frame Trap are not", _c, _b)
-        gui.text(_dx, _dy + 20, "available with the defense engine.", _c, _b)
+        ui_text(_dx, _dy,      tr("Always and Random only."), _c, _b)
+        ui_text(_dx, _dy + 10, tr("Combo Only and Frame Trap are not"), _c, _b)
+        ui_text(_dx, _dy + 20, tr("available with the defense engine."), _c, _b)
       end
 
       -- Display tab: color legends in the right-side blank space, on the
@@ -655,16 +704,18 @@ function create_main_menu()
       -- each tracking its own row -- this is a FIXED SCREEN y, so it still
       -- lines up at the top of the visible rows even when the tab is
       -- scrolled), only while the corresponding entry is selected and its
-      -- display is turned on
+      -- display is turned on. Keyed by the row's item, not its row number, so
+      -- adding rows (the Language row) cannot move a legend to another row.
       if not _menu.is_main_menu_selected and _menu.main_menu_selected_index == 3 then
         local _legend_x = _menu.left + 160
         local _legend_y = _menu.top + 23
-        if _menu.sub_menu_selected_index == 7 and training_settings.display_frame_table then
-          -- shown only on the "Display Frame Table" row itself (8); 2026-11-30
-          -- CENTER-HELP-FOLLOWUP: previously also showed on row 9 ("Parry SA
-          -- Only"), an unrelated toggle that happened to sit directly below
+        local _display_entry = _menu.content[_menu.main_menu_selected_index].entries[_menu.sub_menu_selected_index]
+        if _display_entry == display_frame_table_item and training_settings.display_frame_table then
+          -- shown only on the "Display Frame Table" row itself; 2026-11-30
+          -- CENTER-HELP-FOLLOWUP: previously also showed on "Parry SA
+          -- Only", an unrelated toggle that happened to sit directly below
           frame_table_legend_display(_legend_x, _legend_y)
-        elseif _menu.sub_menu_selected_index == 9 and training_settings.display_hitboxes then
+        elseif _display_entry == display_hitboxes_item and training_settings.display_hitboxes then
           hitbox_legend_display(_legend_x, _legend_y)
         end
       end

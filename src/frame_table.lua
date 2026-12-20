@@ -1023,19 +1023,19 @@ function frame_table_stats_parts(_key)
   local _label = (_key == "p1") and "P1" or "P2"
   local _stats = frame_table_stats[_key]
   if not _stats then
-    return string.format("%s: Start --F / Total --F / Adv ", _label), "--F", text_default_color
+    return trf("%s: Start --F / Total --F / Adv ", _label), tr("--F"), text_default_color
   end
   local _total_str = "--"
   if _stats.total then
     _total_str = string.format("%d", _stats.total)
   end
-  local _prefix = string.format("%s: Start %dF / Total %sF / Adv ", _label, _stats.startup, _total_str)
+  local _prefix = trf("%s: Start %dF / Total %sF / Adv ", _label, _stats.startup, _total_str)
 
-  local _adv_str = "--F"
+  local _adv_str = tr("--F")
   local _adv_color = text_default_color
   if _stats.advantage then
     local _sign = _stats.advantage >= 0 and "+" or ""
-    _adv_str = string.format("%s%dF", _sign, _stats.advantage)
+    _adv_str = trf("%s%dF", _sign, _stats.advantage)
     if _stats.advantage > 0 then
       _adv_color = frame_table_advantage_colors.positive
     elseif _stats.advantage < 0 then
@@ -1318,7 +1318,7 @@ function frame_table_legend_display(_x, _y)
     local _cx = _x + _col * _col_width
     local _cy = _y + _row * _row_height
     gui.box(_cx, _cy, _cx + _box_size, _cy + _box_size, frame_table_colors[_key], 0x00000000)
-    gui.text(_cx + _box_size + 2, _cy - 1, frame_table_legend_labels[_key], text_disabled_color, text_default_border_color)
+    ui_text(_cx + _box_size + 2, _cy - 1, tr(frame_table_legend_labels[_key], "frame_legend"), text_disabled_color, text_default_border_color)
   end
 end
 
@@ -1341,8 +1341,8 @@ function frame_table_display()
     frame_table_draw_parry_history("p1", _x + get_text_width("P1: "), _y_text_top)
   else
     local _p1_prefix, _p1_adv_str, _p1_adv_color = frame_table_stats_parts("p1")
-    gui.text(_x, _y_text_top, _p1_prefix, text_default_color, text_default_border_color)
-    gui.text(_x + get_text_width(_p1_prefix), _y_text_top, _p1_adv_str, _p1_adv_color, text_default_border_color)
+    ui_text(_x, _y_text_top, _p1_prefix, text_default_color, text_default_border_color)
+    ui_text(_x + get_text_width(_p1_prefix), _y_text_top, _p1_adv_str, _p1_adv_color, text_default_border_color)
   end
 
   local _p1_predicted_cols, _p2_predicted_cols = nil, nil
@@ -1365,7 +1365,7 @@ function frame_table_display()
     frame_table_draw_parry_history("p2", _x + get_text_width("P2: "), _y_text_bottom)
   else
     local _p2_prefix, _p2_adv_str, _p2_adv_color = frame_table_stats_parts("p2")
-    gui.text(_x, _y_text_bottom, _p2_prefix, text_default_color, text_default_border_color)
-    gui.text(_x + get_text_width(_p2_prefix), _y_text_bottom, _p2_adv_str, _p2_adv_color, text_default_border_color)
+    ui_text(_x, _y_text_bottom, _p2_prefix, text_default_color, text_default_border_color)
+    ui_text(_x + get_text_width(_p2_prefix), _y_text_bottom, _p2_adv_str, _p2_adv_color, text_default_border_color)
   end
 end

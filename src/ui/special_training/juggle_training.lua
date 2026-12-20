@@ -94,14 +94,14 @@ function special_training_juggle_draw()
     local _gauge_w = 121
     local _gauge_h = 4
 
-    gui.text(_x + 1, _y, "Juggle", text_default_color, text_default_border_color)
+    ui_text(_x + 1, _y, tr("Juggle"), text_default_color, text_default_border_color)
     gui.text(_x + _gauge_w - 6, _y, "121", text_disabled_color, text_default_border_color)
     gui.box(_x, _y + 10, _x + _gauge_w, _y + 10 + _gauge_h, 0x00000000, 0x000000FF)
     if not juggle_disp.expired and juggle_disp.air_time > 0 then
       local _fill = math.min(juggle_disp.air_time, _gauge_w)
       gui.box(_x, _y + 10, _x + _fill, _y + 10 + _gauge_h, 0x00C080FF, 0x000000FF)
     end
-    gui.text(_x + _gauge_w + 4, _y + 10, string.format("%dF", juggle_disp.air_time), text_default_color, text_default_border_color)
+    ui_text(_x + _gauge_w + 4, _y + 10, trf("%dF", juggle_disp.air_time), text_default_color, text_default_border_color)
     for _, _tx in ipairs({1, 2, 5, 11, 21, 41, 61, 81, 101}) do
       gui.line(_x + _tx, _y + 10, _x + _tx, _y + 10 + _gauge_h, 0x000000FF)
     end
@@ -115,7 +115,7 @@ function special_training_juggle_draw()
       local _v = juggle_hits.values[_i]
       local _mx = _x + math.min(_v, _gauge_w)
       gui.line(_mx, _y + 8, _mx, _y + 10 + _gauge_h + 1, 0xFFFFFFFF)
-      gui.text(_x + _gauge_w + 4, _row_y, string.format("%dF", _v), text_default_color, text_default_border_color)
+      ui_text(_x + _gauge_w + 4, _row_y, trf("%dF", _v), text_default_color, text_default_border_color)
       _row_y = _row_y + 9
     end
 

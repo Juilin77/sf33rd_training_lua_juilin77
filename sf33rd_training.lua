@@ -54,6 +54,7 @@ And also having throw as an option there as well so you have one less option to 
 
 -- Includes
 require("src/tools")
+require("src/i18n")
 require("src/memory_adresses")
 require("src/draw")
 require("src/display")
@@ -424,6 +425,7 @@ mission_dummy_id = 2
 -- GUI DECLARATION
 
 training_settings = {
+  language = 1, -- 1 English, 2 Traditional Chinese (see src/i18n.lua); display only
   pose = 1,
   blocking_style = 1,
   blocking_mode = 1, -- "Always" (index shifted down after removing "Never", 2026-10-11)

@@ -119,12 +119,10 @@ function game_to_screen_space(_x, _y)
 end
 
 
+-- 4px per character for gui.text's ASCII font; non-ASCII text is measured
+-- with the bitmap font ui_text draws it with (src/i18n.lua)
 function get_text_width(_text)
-  if #_text == 0 then
-    return 0
-  end
-
-  return #_text * 4
+  return ui_text_width(_text)
 end
 
 -- # Draw functions
@@ -160,7 +158,7 @@ function hitbox_legend_display(_x, _y)
     local _cx = _x + _col * _col_width
     local _cy = _y + _row * _row_height
     gui.box(_cx, _cy, _cx + _box_size, _cy + _box_size, hitbox_colors[_key], 0x00000000)
-    gui.text(_cx + _box_size + 2, _cy - 1, hitbox_legend_labels[_key], text_disabled_color, text_default_border_color)
+    ui_text(_cx + _box_size + 2, _cy - 1, tr(hitbox_legend_labels[_key]), text_disabled_color, text_default_border_color)
   end
 end
 
@@ -370,7 +368,7 @@ function draw_parry_gauge_group(_x, _y, _parry_object, _scale)
     end
   end
 
-  gui.text(_x + 1, _y, _parry_object.name, _parry_object.name_color or text_default_color, text_default_border_color)
+  ui_text(_x + 1, _y, tr(_parry_object.name, "parry_gauge"), _parry_object.name_color or text_default_color, text_default_border_color)
   gui.box(_cooldown_gauge_left, _y + 10, _cooldown_gauge_left, _y + 12, 0x00000000, 0xFFFFFF77)
   gui.box(_validity_gauge_right, _y + 11, _cooldown_gauge_right - 1, _y + 11, 0x00000000, 0xFFFFFF77)
   gui.box(_cooldown_gauge_right, _y + 10, _cooldown_gauge_right, _y + 12, 0x00000000, 0xFFFFFF77)

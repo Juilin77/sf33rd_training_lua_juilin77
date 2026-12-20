@@ -69,6 +69,8 @@ This project is released under the [GNU General Public License v3.0](LICENSE).
 
 It is based on [Grouflon/3rd_training_lua](https://github.com/Grouflon/3rd_training_lua) and incorporates code from effie3rd's version of the 3rd Strike training mode, which is licensed under GPLv3. This includes the physics-based hit prediction module and the parry-validity workaround used for Super Art activation hits. Thanks to both authors.
 
+The Traditional Chinese display text is drawn with bitmap glyphs taken from [BoutiqueBitmap7x7](https://github.com/scott0107000/BoutiqueBitmap7x7) v1.71 by Cen-cyun Liu (Luke Liu), based on Misaki Gothic by Num Kadoma, used under the SIL Open Font License 1.1. `src/zh_font_data.lua` holds only the glyphs the script uses, converted to a Lua table by `tools/gen_zh_font_data.py`; the license text is in [licenses/BoutiqueBitmap7x7_OFL.txt](licenses/BoutiqueBitmap7x7_OFL.txt).
+
 ## Troubleshooting
 **Q: Missing rom, zip file not found**
 

@@ -52,7 +52,7 @@ local function parry_rhythm_sa_draw_bar(_x, _y)
 
   -- always draw the label + empty bar frame as soon as this is on, even with
   -- zero taps yet, so turning the setting on gives immediate visual feedback
-  gui.text(_x, _y - 10, "Parry Rhythm - SA", text_default_color, text_default_border_color)
+  ui_text(_x, _y - 10, tr("Parry Rhythm - SA"), text_default_color, text_default_border_color)
   gui.box(_x, _y, _x + _bar_w, _y + 8, 0x00000000, 0xFFFFFF77)
 
   if #_events == 0 then return end
@@ -69,7 +69,7 @@ local function parry_rhythm_sa_draw_bar(_x, _y)
   if _elapsed <= _bar_w / _scale then
     local _fill_w = math.min(_elapsed * _scale, _bar_w)
     gui.box(_x, _y, _x + _fill_w, _y + 8, PARRY_RHYTHM_SA_BAR_COLOR, 0x000000FF)
-    gui.text(_x, _y + 12, string.format("%df", _elapsed), text_default_color, text_default_border_color)
+    ui_text(_x, _y + 12, trf("%df", _elapsed), text_default_color, text_default_border_color)
   end
 
   -- history list, same layout as input_history_draw(): newest gap on the top

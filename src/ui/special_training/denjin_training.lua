@@ -104,7 +104,7 @@ function draw_denjin_gauge_group(_x, _y, _player)
     denjin_disp.released = false
   end
 
-  gui.text(_x, _y, "Denjin", text_default_color, text_default_border_color)
+  ui_text(_x, _y, tr("Denjin"), text_default_color, text_default_border_color)
 
   if _is_charging and not _just_started then
     -- skip RAM read on the very first charging frame: denjin_level/denjin_time
@@ -170,7 +170,7 @@ function special_training_denjin_draw()
     if _player.char_str == "ryu" and _player.selected_sa == 3 then
       draw_denjin_gauge_group(_x, _y, _player)
     else
-      gui.text(_x - 8, _y, "Denjin Hadoken not enabled \nfor this character")
+      ui_text(_x - 8, _y, tr("Denjin Hadoken not enabled \nfor this character"))
     end
   end
 end
